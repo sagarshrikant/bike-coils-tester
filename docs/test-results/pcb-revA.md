@@ -26,3 +26,18 @@ Plan: `docs/bring-up-revA.md`. Board: JLCPCB order Y30-2414780A. Results are the
 Soldered by the user: U403, C405, C406, R416, the peak-hold group (D402, D403, R417 to R420, C407, C408), the Pico sockets and SW301.
 R210 fitted with a 10 Ω through-hole resistor (no 10 Ω 0805 on hand), bent to fit the 0805 pads. User checked for shorts visually.
 Not yet measured: Stage 1 power checks.
+
+## Stage 1, unpowered checks, Pico not inserted (2026-11-30)
+
+All Stage 1 parts fitted (C204, C205, R301, R302, C301, C302, R210 as 10 Ω through-hole).
+
+| Check | Result |
+|---|---|
+| 3V3 (J8.1) to GND_L (J8.2), 2000k range | 160 kΩ, climbing to 291 kΩ (capacitors charging) |
+| same, 2000 Ω range | about 500 Ω (diode-like path, see below) |
+| diode mode, red on 3V3, black on GND_L | OL |
+| diode mode, red on GND_L, black on 3V3 | 0.609 V |
+| VSYS (J8.13) to GND_L | OL |
+| GND_L to GND_P | OL |
+
+Note: the 0.6 V path from GND_L toward 3V3 is the expected IC protection diodes. Nothing is reversed or shorted.
