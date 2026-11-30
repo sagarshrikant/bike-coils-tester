@@ -56,3 +56,8 @@ New Pico 2 W inserted (blank, no firmware, onboard LED off as expected). 12 V si
 | VSYS (J8.13) to GND_L | 4.8 V |
 
 Not yet done: USB current, SW301 reset test, GND_L to GND_P with power on.
+
+| GND_L to GND_P with USB on, 2000k range | OL |
+| SW301 reset | 3V3 does not dip (expected: SW301 pulls RUN low, the 3V3 regulator keeps running). PC heard USB disconnect and reconnect, so the reset works. |
+
+**Stage 1 passed** (2026-11-30). USB current not measured.
