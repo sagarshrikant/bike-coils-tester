@@ -41,3 +41,18 @@ All Stage 1 parts fitted (C204, C205, R301, R302, C301, C302, R210 as 10 Ω thro
 | GND_L to GND_P | OL |
 
 Note: the 0.6 V path from GND_L toward 3V3 is the expected IC protection diodes. Nothing is reversed or shorted.
+
+| 3V3 (J8.1) to 3V3A (J10.7), 200 Ω range, unpowered | 10.6 Ω (R210) |
+| 3V3A to GND_L, 2000k range, unpowered | climbing from a few hundred to 1830 (capacitors charging), not a short |
+
+## Stage 1, powered from USB only (2026-11-30)
+
+New Pico 2 W inserted (blank, no firmware, onboard LED off as expected). 12 V side not connected.
+
+| Point | Reading |
+|---|---|
+| 3V3 (J8.1) to GND_L | 3.29 V |
+| 3V3A (J10.7) to GND_L | 3.28 V |
+| VSYS (J8.13) to GND_L | 4.8 V |
+
+Not yet done: USB current, SW301 reset test, GND_L to GND_P with power on.
