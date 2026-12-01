@@ -66,7 +66,7 @@ the EXP_RESET pull-up, header JM1 (1 × 10 female) and the J8/J10 headers.
       3 = SCL, 4 = SDA, 5 = ADDR (GND_L, gives 0x48), 6 = ALRT, 7–10 = A0–A3. A module with a different order must not be plugged in.
 - [ ] I²C scan from the REPL (`machine.I2C(0, sda=Pin(4), scl=Pin(5))`, `scan()`): expect **0x20, 0x21, 0x48**.
       (0x49, 0x60, 0x61 appear only in stage 6, when the power side is supplied.)
-- [ ] EXP_RESET (GP20) low/high resets both expanders (their outputs go back to the pulled defaults).
+- [x] EXP_RESET (GP20) low/high resets both expanders (their outputs go back to the pulled defaults).
 - [ ] Read back every expander line at its pulled default (the table in `hardware/circuits/mainboard.md`). PU_RANGE100 and MID_SENSE read high, the rest low.
 
 ## Stage 3: CH-R2 resistance (repeats the Phase 1 tests on the PCB)

@@ -73,3 +73,9 @@ R412 (R_B100) was fitted with a 10 kΩ by mistake and removed again. It needs 3 
 MicroPython v1.29.0 (RPI_PICO2_W-20260824) flashed on the new Pico 2 W. U2 and U3 fitted in their sockets.
 I²C scan (SDA GP4, SCL GP5): **['0x20', '0x21']**, as expected. 0x48 absent (JM1 and the ADS1115 module not fitted yet).
 Note: needs the user in group `dialout` (serial port /dev/ttyACM0); worked via `sg dialout`.
+
+Pull defaults read back (EXP1 A/B, EXP2 A/B): 0x04, 0x00, 0x00, 0x00. EXP1.A2 (PU_RANGE100, R324) high, the rest low: as expected.
+EXP2.A5 (MID_SENSE) reads 0: expected for now. Its pull-up is R114 on the ARM sheet (Stage 5), not fitted yet. Re-check at Stage 5; it must read 1.
+EXP_RESET (GP20) test (`tools/bringup/exp_reset_test.py`): printed `0x1 0xff 0x4` = A0 driven high, then after the reset all inputs and the pulled default again. Passed.
+
+**Stage 2 passed except the ADS1115 (0x48)** (2026-12-01): JM1 header and module not fitted yet. Module pin order must be compared with JM1 first.
