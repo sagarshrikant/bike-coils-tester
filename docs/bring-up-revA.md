@@ -62,12 +62,12 @@ the I²C pull-ups (4.7 kΩ to 3V3). Leave the Pico out for the first check.
 Fit: U2 (EXP1, 0x20) and U3 (EXP2, 0x21) with their 100 nF and pull resistors (the PU_RANGE, TG, R2_CAL, KILL, HV_RANGE pulls),
 the EXP_RESET pull-up, header JM1 (1 × 10 female) and the J8/J10 headers.
 
-- [ ] **Before plugging the ADS1115 module into JM1, compare its pin order with the board:** JM1 is 1 = VDD (3V3A), 2 = GND (AGND),
+- [x] **Before plugging the ADS1115 module into JM1, compare its pin order with the board:** JM1 is 1 = VDD (3V3A), 2 = GND (AGND),
       3 = SCL, 4 = SDA, 5 = ADDR (GND_L, gives 0x48), 6 = ALRT, 7–10 = A0–A3. A module with a different order must not be plugged in.
-- [ ] I²C scan from the REPL (`machine.I2C(0, sda=Pin(4), scl=Pin(5))`, `scan()`): expect **0x20, 0x21, 0x48**.
+- [x] I²C scan from the REPL (`machine.I2C(0, sda=Pin(4), scl=Pin(5))`, `scan()`): expect **0x20, 0x21, 0x48**.
       (0x49, 0x60, 0x61 appear only in stage 6, when the power side is supplied.)
 - [x] EXP_RESET (GP20) low/high resets both expanders (their outputs go back to the pulled defaults).
-- [ ] Read back every expander line at its pulled default (the table in `hardware/circuits/mainboard.md`). PU_RANGE100 and MID_SENSE read high, the rest low.
+- [x] Read back every expander line at its pulled default (the table in `hardware/circuits/mainboard.md`). PU_RANGE100 and MID_SENSE read high, the rest low.
 
 ## Stage 3: CH-R2 resistance (repeats the Phase 1 tests on the PCB)
 

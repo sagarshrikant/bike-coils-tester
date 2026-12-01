@@ -79,3 +79,8 @@ EXP2.A5 (MID_SENSE) reads 0: expected for now. Its pull-up is R114 on the ARM sh
 EXP_RESET (GP20) test (`tools/bringup/exp_reset_test.py`): printed `0x1 0xff 0x4` = A0 driven high, then after the reset all inputs and the pulled default again. Passed.
 
 **Stage 2 passed except the ADS1115 (0x48)** (2026-12-01): JM1 header and module not fitted yet. Module pin order must be compared with JM1 first.
+
+## Stage 2 complete (2026-12-01)
+
+JM1 female header fitted; ADS1115 module with male header plugged in after the pin order was checked (VDD, GND, SCL, SDA, ADDR, ALRT, A0 to A3).
+I²C scan (`tools/bringup/i2c_scan.py`): **['0x20', '0x21', '0x48']**. **Stage 2 passed.**
