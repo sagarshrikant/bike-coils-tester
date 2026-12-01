@@ -67,3 +67,9 @@ Not yet done: USB current, SW301 reset test, GND_L to GND_P with power on.
 Fitted: R303, R310 to R326 (10 kΩ), sockets for U2/U3, and from Stage 4: U401, U402, C402, C403, C404.
 R412 (R_B100) was fitted with a 10 kΩ by mistake and removed again. It needs 3 kΩ 0.1 % (SPR-0805 3,00K) at Stage 4.
 3V3 to GND_L unpowered, Pico out, chips out: charging curve as before, no short (user: "looks fine").
+
+## Stage 2: I²C scan (2026-12-01)
+
+MicroPython v1.29.0 (RPI_PICO2_W-20260824) flashed on the new Pico 2 W. U2 and U3 fitted in their sockets.
+I²C scan (SDA GP4, SCL GP5): **['0x20', '0x21']**, as expected. 0x48 absent (JM1 and the ADS1115 module not fitted yet).
+Note: needs the user in group `dialout` (serial port /dev/ttyACM0); worked via `sg dialout`.
