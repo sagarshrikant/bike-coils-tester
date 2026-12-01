@@ -61,3 +61,9 @@ Not yet done: USB current, SW301 reset test, GND_L to GND_P with power on.
 | SW301 reset | 3V3 does not dip (expected: SW301 pulls RUN low, the 3V3 regulator keeps running). PC heard USB disconnect and reconnect, so the reset works. |
 
 **Stage 1 passed** (2026-11-30). USB current not measured.
+
+## Stage 2 assembly (2026-12-01)
+
+Fitted: R303, R310 to R326 (10 kΩ), sockets for U2/U3, and from Stage 4: U401, U402, C402, C403, C404.
+R412 (R_B100) was fitted with a 10 kΩ by mistake and removed again. It needs 3 kΩ 0.1 % (SPR-0805 3,00K) at Stage 4.
+3V3 to GND_L unpowered, Pico out, chips out: charging curve as before, no short (user: "looks fine").
