@@ -84,3 +84,13 @@ EXP_RESET (GP20) test (`tools/bringup/exp_reset_test.py`): printed `0x1 0xff 0x4
 
 JM1 female header fitted; ADS1115 module with male header plugged in after the pin order was checked (VDD, GND, SCL, SDA, ADDR, ALRT, A0 to A3).
 I²C scan (`tools/bringup/i2c_scan.py`): **['0x20', '0x21', '0x48']**. **Stage 2 passed.**
+
+## Stage 3: first look at CH-R2 (2026-12-02)
+
+Host tests of the new firmware (ADS1115 driver, `resistance.py`): 13 passed (simulation). Firmware copied to the Pico.
+`tools/bringup/r2_check.py`, J6 open, no clamp module in JC1, PR3/PR4 off:
+- ADS1115 AIN0..AIN3 at rest: 0.001, 0.0016, 0.002, 0.9364 V (AIN3 is the unconnected spare input, floating).
+- 1k range: v_top 3.2934, v_node 3.2811, status over_range, 265 kΩ.
+- 10k range: v_top 3.2937, v_node 3.1784, status over_range, 275 kΩ.
+
+The ADS1115 and the I²C path work. **Finding:** with J6 open the node sits 12 mV (1k range) / 115 mV (10k range) below the top, i.e. a steady leak of about 12 µA from the node to ground at 3.2 V (about 275 kΩ). It should read "open". Suspect: D201 (SMAJ5.0CA TVS) leakage near 3.3 V (flagged in the BOM list: "check leakage near 3.3 V"). To test: remove D201 and repeat.
