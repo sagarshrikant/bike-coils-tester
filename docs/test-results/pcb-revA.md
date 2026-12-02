@@ -100,3 +100,5 @@ The ADS1115 and the I²C path work. **Finding:** with J6 open the node sits 12 m
 **Known resistor on J6 (2026-12-02), no clamp module, D201 off:** 47 kΩ (marked value, not measured with a meter).
 - 10k range: 46 970.6 Ω (status ok). 1k range: 47 033 Ω (status over_range, as the 1k range limit is 20 kΩ; the number still agrees). auto: 46 958 Ω on the 10k range.
 - Deviation from 47 000: about -0.1 %, within the tolerance of the resistor itself. First good CH-R2 reading on the PCB.
+
+**100 Ω (marked) on J6 (2026-12-02):** 1k range 99.72 Ω (status ok, v_node 0.2891 V, v_top 3.1886 V), 10k range 102.5 Ω, auto: 99.73 Ω on the 1k range. Deviation -0.27 % on the 1k range (the 10k range has less resolution at this low value, as expected).
