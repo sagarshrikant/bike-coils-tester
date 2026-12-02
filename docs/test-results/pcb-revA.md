@@ -102,3 +102,6 @@ The ADS1115 and the I²C path work. **Finding:** with J6 open the node sits 12 m
 - Deviation from 47 000: about -0.1 %, within the tolerance of the resistor itself. First good CH-R2 reading on the PCB.
 
 **100 Ω (marked) on J6 (2026-12-02):** 1k range 99.72 Ω (status ok, v_node 0.2891 V, v_top 3.1886 V), 10k range 102.5 Ω, auto: 99.73 Ω on the 1k range. Deviation -0.27 % on the 1k range (the 10k range has less resolution at this low value, as expected).
+
+**Clamp module (BAT54S-7-F on adapter) in JC1 (2026-12-02):** wiring BAT54S pin 1 to JC1.3 (AGND), pin 3 to JC1.2 (NODE), pin 2 to JC1.1 (3V3A). Diode-mode check on the bare module: AGND to NODE 266 mV, NODE to 3V3A 266 mV, reverse OL. (With the module plugged into the board, the diode-mode reverse reading NODE to AGND showed about 1.07 V: the other chips' protection diodes and R_REF form a path, not a module fault.)
+`r2_check.py`, J6 open, clamp fitted: 1k range v_top 3.3183 / v_node 3.3184, 10k range v_top 3.3182 / v_node 3.3145, status `open` on every range. Same as without the clamp, so the clamp leakage is negligible. (AIN0..2 at rest 0.528 V: floating inputs.)
