@@ -94,3 +94,5 @@ Host tests of the new firmware (ADS1115 driver, `resistance.py`): 13 passed (sim
 - 10k range: v_top 3.2937, v_node 3.1784, status over_range, 275 kΩ.
 
 The ADS1115 and the I²C path work. **Finding:** with J6 open the node sits 12 mV (1k range) / 115 mV (10k range) below the top, i.e. a steady leak of about 12 µA from the node to ground at 3.2 V (about 275 kΩ). It should read "open". Suspect: D201 (SMAJ5.0CA TVS) leakage near 3.3 V (flagged in the BOM list: "check leakage near 3.3 V"). To test: remove D201 and repeat.
+
+**D201 removed (2026-12-02), repeat of `r2_check.py` with J6 open:** AIN0..AIN2 at rest 0.0445 / 0.0455 / 0.0462 V (floating, no DC path now), 1k range: v_top 3.3181, v_node 3.3177, status `open`; 10k range: v_top 3.318, v_node 3.3149, status `open`; auto: `open` on 10k. Leak now about 0.3 µA. **Cause confirmed: D201 TVS leakage.** See D28.
