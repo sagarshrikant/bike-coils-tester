@@ -96,3 +96,7 @@ Host tests of the new firmware (ADS1115 driver, `resistance.py`): 13 passed (sim
 The ADS1115 and the I²C path work. **Finding:** with J6 open the node sits 12 mV (1k range) / 115 mV (10k range) below the top, i.e. a steady leak of about 12 µA from the node to ground at 3.2 V (about 275 kΩ). It should read "open". Suspect: D201 (SMAJ5.0CA TVS) leakage near 3.3 V (flagged in the BOM list: "check leakage near 3.3 V"). To test: remove D201 and repeat.
 
 **D201 removed (2026-12-02), repeat of `r2_check.py` with J6 open:** AIN0..AIN2 at rest 0.0445 / 0.0455 / 0.0462 V (floating, no DC path now), 1k range: v_top 3.3181, v_node 3.3177, status `open`; 10k range: v_top 3.318, v_node 3.3149, status `open`; auto: `open` on 10k. Leak now about 0.3 µA. **Cause confirmed: D201 TVS leakage.** See D28.
+
+**Known resistor on J6 (2026-12-02), no clamp module, D201 off:** 47 kΩ (marked value, not measured with a meter).
+- 10k range: 46 970.6 Ω (status ok). 1k range: 47 033 Ω (status over_range, as the 1k range limit is 20 kΩ; the number still agrees). auto: 46 958 Ω on the 10k range.
+- Deviation from 47 000: about -0.1 %, within the tolerance of the resistor itself. First good CH-R2 reading on the PCB.
