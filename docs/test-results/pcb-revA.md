@@ -105,3 +105,6 @@ The ADS1115 and the I²C path work. **Finding:** with J6 open the node sits 12 m
 
 **Clamp module (BAT54S-7-F on adapter) in JC1 (2026-12-02):** wiring BAT54S pin 1 to JC1.3 (AGND), pin 3 to JC1.2 (NODE), pin 2 to JC1.1 (3V3A). Diode-mode check on the bare module: AGND to NODE 266 mV, NODE to 3V3A 266 mV, reverse OL. (With the module plugged into the board, the diode-mode reverse reading NODE to AGND showed about 1.07 V: the other chips' protection diodes and R_REF form a path, not a module fault.)
 `r2_check.py`, J6 open, clamp fitted: 1k range v_top 3.3183 / v_node 3.3184, 10k range v_top 3.3182 / v_node 3.3145, status `open` on every range. Same as without the clamp, so the clamp leakage is negligible. (AIN0..2 at rest 0.528 V: floating inputs.)
+
+**Golden pickup coil on J6, clamp fitted (2026-12-02):** 1k range 500.11 Ω (v_node 1.0745 V, v_top 3.2232 V), 10k range 503.46 Ω, auto 500.14 Ω on the 1k range.
+Phase 1 perfboard: 508.66 Ω (+1.2 % against the multimeter's 502 to 503 Ω). PCB: 500.1 Ω, which is 0.5 % to 0.6 % below the multimeter value. The multimeter was not read right before this run (step 63 open); its own lead resistance and tolerance can account for 1 to 2 Ω, and the PCB agreed within 0.3 % with the 100 Ω and within 0.1 % with the 47 kΩ resistors.

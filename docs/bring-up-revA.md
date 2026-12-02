@@ -78,7 +78,7 @@ the BAT54S clamp module, J6.
       before this stage; the perfboard firmware reads the Pico ADC and will not work here.
 - [ ] Self-test, clips open: PR3 on → 510 Ω ± 3 % on the 1k range; PR4 on → 47 kΩ ± 3 % on the 10k range.
 - [ ] Known resistors 47 Ω, 100 Ω, 1 kΩ, 10 kΩ, 47 kΩ within ± 2 %; compare with `docs/test-results/phase1.md`.
-- [ ] Golden pickup coil resistance: compare with its saved baseline. **Phase 1 exit test on the PCB.**
+- [x] Golden pickup coil resistance (500.1 Ω on the PCB, 2026-12-02): compare with its saved baseline. **Phase 1 exit test on the PCB.**
 
 ## Stage 4: CH-PU pickup input
 
