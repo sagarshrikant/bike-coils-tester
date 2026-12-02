@@ -1,16 +1,19 @@
 # Boot entry point (runs automatically on the Pico W).
 import asyncio
-from machine import ADC, Pin
+from machine import I2C, Pin
 
 import app
 import net
-from hw_pins import STATUS_LED
+from ads1115 import ADS1115
+from hw_pins import ADS_R2_ADDR, EXP_RESET, I2C_ID, I2C_SCL, I2C_SDA, STATUS_LED
 from resistance import ResistanceMeter
 
 
 async def main():
     led = Pin(STATUS_LED, Pin.OUT)
-    meter = ResistanceMeter(ADC, Pin)
+    Pin(EXP_RESET, Pin.OUT, value=1)            # expanders out of reset (R303 pulls it up as well)
+    i2c = I2C(I2C_ID, sda=Pin(I2C_SDA), scl=Pin(I2C_SCL), freq=400000)
+    meter = ResistanceMeter(ADS1115(i2c, ADS_R2_ADDR), Pin)
     mode, ip = await net.connect(led)
     srv = app.build(meter, {"mode": mode, "ip": ip})
     await srv.serve(port=80)

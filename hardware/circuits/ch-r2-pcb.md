@@ -5,7 +5,7 @@ Decisions: D8 (CH-R2 moves to the ADS1115), D9 (ICs on the PCB), D11 (design pri
 The circuit that is **built and measured on the perfboard** stays documented in
 [`ch-r2-resistance.md`](ch-r2-resistance.md). This page is the PCB version.
 
-> **Status:** approach accepted (D15), not built and not bench-tested. Accuracy numbers below are expectations,
+> **Status:** built (Rev A, 2026-12-02). Firmware (`ads1115.py`, `resistance.py`) written and host-tested in simulation; **not yet run on the board**. Accuracy numbers below are expectations,
 > not measurements.
 
 ## What changes from the perfboard

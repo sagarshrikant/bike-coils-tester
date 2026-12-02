@@ -2,7 +2,7 @@
 """Host-side tests for the Pico firmware logic (CPython 3.8+, no dependencies).
 
 Usage: python3 firmware/tests/run_tests.py
-The circuit (GPIO drive, reference resistors, DUT, 12-bit ADC) is simulated, so the measurement
+The circuit (GPIO drive, reference resistors, DUT, 16-bit ADS1115) is simulated, so the measurement
 code is exercised end to end without hardware.
 """
 import asyncio
@@ -18,9 +18,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "src"))
 
 import rmath  # noqa: E402
+import ads1115  # noqa: E402
 import resistance  # noqa: E402
 import app  # noqa: E402
-from hw_pins import R2_NODE_ADC, R2_RANGES  # noqa: E402
+from hw_pins import R2_ADS_NODE, R2_RANGES  # noqa: E402
 
 resistance.SETTLE_MS = 0
 resistance.DISCHARGE_MS = 0
@@ -30,7 +31,7 @@ resistance.DISCHARGE_MS = 0
 class Circuit:
     VDD = 3.30
     R_GPIO = 35.0        # GPIO output resistance
-    ADC_OFFSET_LSB = 1   # small ADC offset (12-bit LSBs)
+    ADC_OFFSET_LSB = 2   # small ADS1115 offset (16-bit LSBs)
 
     def __init__(self, r_dut):
         self.r_dut = r_dut   # None = open
@@ -42,11 +43,11 @@ class Circuit:
         assert len(on) <= 1, "two ranges driven at once"
         return on[0] if on else (None, None)
 
-    def volts(self, gpio):
+    def volts(self, channel):
         pin, rng = self.active()
         if pin is None:
             return 0.0
-        _, top_gpio, ref = R2_RANGES[rng]
+        _, top_ch, ref = R2_RANGES[rng]
         r_series = self.R_GPIO + ref
         if self.r_dut is None:
             i = 0.0
@@ -54,22 +55,21 @@ class Circuit:
             i = self.VDD / (r_series + self.r_dut)
         v_pin = self.VDD - i * self.R_GPIO
         v_node = self.VDD if self.r_dut is None else i * self.r_dut
-        if gpio == top_gpio:
+        if channel == top_ch:
             return v_pin
-        return v_node        # node ADC, or the inactive range's top sense (reads node through R_REF)
+        return v_node        # node channel, or the inactive range's top sense (reads node through R_REF)
 
-    def adc_cls(self):
+    def ads(self):
         circuit = self
 
-        class FakeADC:
-            def __init__(self, gpio):
-                self.gpio = gpio
+        class FakeADS:
+            def read_volts(self, channel, full_scale=4.096):
+                lsb = full_scale / 32768
+                code = int(circuit.volts(channel) / lsb + 0.5) + circuit.ADC_OFFSET_LSB
+                code = max(-32768, min(32767, code))      # the ADS1115 clips at full scale
+                return code * lsb
 
-            def read_u16(self):
-                code = int(circuit.volts(self.gpio) / circuit.VDD * 4095 + 0.5) + circuit.ADC_OFFSET_LSB
-                return max(0, min(4095, code)) << 4
-
-        return FakeADC
+        return FakeADS()
 
     def pin_cls(self):
         circuit = self
@@ -89,14 +89,65 @@ class Circuit:
 
 def make_meter(r_dut, cal_dir):
     c = Circuit(r_dut)
-    return c, resistance.ResistanceMeter(c.adc_cls(), c.pin_cls(), os.path.join(cal_dir, "cal.json"))
+    return c, resistance.ResistanceMeter(c.ads(), c.pin_cls(), os.path.join(cal_dir, "cal.json"))
 
 
 def run(coro):
     return asyncio.run(coro)
 
 
+class FakeI2C:
+    """Just enough of an ADS1115 on an I2C bus: records the config write, returns a fixed conversion."""
+    def __init__(self, raw, ready=True):
+        self.raw = raw
+        self.ready = ready
+        self.writes = []
+
+    def writeto_mem(self, addr, reg, data):
+        self.writes.append((addr, reg, bytes(data)))
+
+    def readfrom_mem(self, addr, reg, n):
+        if reg == ads1115.REG_CONFIG:
+            return bytes([0x80 if self.ready else 0x00, 0x83])
+        v = self.raw & 0xFFFF
+        return bytes([v >> 8, v & 0xFF])
+
+
 # ---------------------------------------------------------------- tests
+def test_ads1115_config_word():
+    # AIN0, +-4.096 V, 860 SPS, single-shot, comparator off: 0xC3E3
+    assert ads1115.config_word(0, 4.096, 860) == 0xC3E3
+    # AIN2, +-0.512 V, 128 SPS: 0x8000 | 0b110<<12 | 4<<9 | 0x100 | 4<<5 | 3
+    assert ads1115.config_word(2, 0.512, 128) == 0x8000 | (0b110 << 12) | (4 << 9) | 0x100 | (4 << 5) | 3
+    for bad in [(4, 4.096, 860), (0, 3.3, 860), (0, 4.096, 100)]:
+        try:
+            ads1115.config_word(*bad)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("expected ValueError for %s" % (bad,))
+
+
+def test_ads1115_read_and_sign():
+    i2c = FakeI2C(16384)                                  # half of full scale
+    adc = ads1115.ADS1115(i2c, 0x48)
+    assert abs(adc.read_volts(1, 4.096) - 2.048) < 1e-9
+    addr, reg, data = i2c.writes[0]
+    assert addr == 0x48 and reg == ads1115.REG_CONFIG
+    assert data == bytes([0xD3, 0xE3])                    # AIN1, otherwise as above
+    assert adc.read_raw(0) == 16384
+    assert ads1115.ADS1115(FakeI2C(-100), 0x48).read_raw(0) == -100
+
+
+def test_ads1115_timeout():
+    adc = ads1115.ADS1115(FakeI2C(0, ready=False), 0x48)
+    try:
+        adc.read_raw(0)
+    except OSError:
+        pass
+    else:
+        raise AssertionError("expected OSError")
+
 def test_compute_basic():
     st, r = rmath.compute(1000, 3.3, 1.65)
     assert st == "ok" and abs(r - 1000) < 1e-9

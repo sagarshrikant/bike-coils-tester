@@ -74,7 +74,7 @@ the EXP_RESET pull-up, header JM1 (1 × 10 female) and the J8/J10 headers.
 Fit: R_REF1 1 kΩ / R_REF2 10 kΩ (0.1 %), R_S, the 100 nF filters, D201 (5 V TVS), PR3/PR4 with R_CAL1 510 Ω / R_CAL2 47 kΩ, JC1 with
 the BAT54S clamp module, J6.
 
-- [ ] Firmware: `resistance.py` needs the ADS1115 driver (see `ch-r2-pcb.md`, "Firmware change"). This is a firmware task for Claude
+- [x] Firmware (written 2026-12-02, host-tested in simulation only): `resistance.py` needs the ADS1115 driver (see `ch-r2-pcb.md`, "Firmware change"). This is a firmware task for Claude
       before this stage; the perfboard firmware reads the Pico ADC and will not work here.
 - [ ] Self-test, clips open: PR3 on → 510 Ω ± 3 % on the 1k range; PR4 on → 47 kΩ ± 3 % on the 10k range.
 - [ ] Known resistors 47 Ω, 100 Ω, 1 kΩ, 10 kΩ, 47 kΩ within ± 2 %; compare with `docs/test-results/phase1.md`.

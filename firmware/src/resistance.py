@@ -1,16 +1,18 @@
-# CH-R2 2-wire resistance meter driver. Hardware is injected so tests can use fakes.
+# CH-R2 2-wire resistance meter driver (PCB: voltages read by the ADS1115). Hardware is injected so
+# tests can use fakes.
 import asyncio
 import json
 import time
 
 import rmath
-from hw_pins import R2_NODE_ADC, R2_RANGES
+from hw_pins import R2_ADS_NODE, R2_RANGES
 
-ADC_FULL = 65535
-VREF = 3.3                 # only used for display; the maths is ratiometric
+FS_TOP = 4.096             # ADS1115 full scale for the top sense and for the node (volts)
+FS_LOW = 0.512             # finer range for a low node voltage (low ohms)
+LOW_NODE_V = 0.45          # node below this: re-read on the finer range
 SETTLE_MS = 60             # coil L/R settling (pickup coils: up to ~1 H / 1 kohm = 1 ms; margin)
 DISCHARGE_MS = 20
-SAMPLES = 64
+SAMPLES = 8                # conversions per reading (860 SPS, about 10 ms)
 CAL_FILE = "cal.json"
 
 # MicroPython has asyncio.sleep_ms; CPython (host tests) does not.
@@ -18,13 +20,14 @@ _sleep_ms = getattr(asyncio, "sleep_ms", None) or (lambda ms: asyncio.sleep(ms /
 
 
 class ResistanceMeter:
-    def __init__(self, adc_cls, pin_cls, cal_path=CAL_FILE):
+    def __init__(self, ads, pin_cls, cal_path=CAL_FILE):
+        """ads: object with read_volts(channel, full_scale) (ADS1115 driver or a fake)."""
         self._Pin = pin_cls
-        self._node = adc_cls(R2_NODE_ADC)
+        self._ads = ads
         self._ranges = {}
-        for name, (drive, top, ref) in R2_RANGES.items():
+        for name, (drive, top_ch, ref) in R2_RANGES.items():
             pin = pin_cls(drive, pin_cls.IN)          # high-Z = range off
-            self._ranges[name] = (pin, adc_cls(top), ref)
+            self._ranges[name] = (pin, top_ch, ref)
         self._cal_path = cal_path
         self._lock = asyncio.Lock()
         self.lead_ohms = self._load_cal().get("lead_ohms", 0.0)
@@ -42,17 +45,26 @@ class ResistanceMeter:
             json.dump({"lead_ohms": self.lead_ohms}, f)
 
     # --- measurement ---
-    def _read_volts(self, adc):
-        vals = [adc.read_u16() for _ in range(SAMPLES)]
-        return rmath.trimmed_mean(vals) * VREF / ADC_FULL
+    def _read_volts(self, channel, full_scale):
+        vals = [self._ads.read_volts(channel, full_scale) for _ in range(SAMPLES)]
+        return rmath.trimmed_mean(vals)
+
+    def _read_node(self):
+        v = self._read_volts(R2_ADS_NODE, FS_TOP)
+        if v < LOW_NODE_V:                       # low ohms: the finer range has 8x the resolution
+            v = self._read_volts(R2_ADS_NODE, FS_LOW)
+        return max(0.0, v)
 
     async def _measure_range(self, name):
-        pin, top_adc, ref = self._ranges[name]
+        pin, top_ch, ref = self._ranges[name]
         pin.init(self._Pin.OUT, value=1)
         try:
             await _sleep_ms(SETTLE_MS)
-            v_top = self._read_volts(top_adc)
-            v_node = self._read_volts(self._node)
+            # order from ch-r2-pcb.md: top, node, top again; the two top readings are averaged
+            v_top1 = self._read_volts(top_ch, FS_TOP)
+            v_node = self._read_node()
+            v_top2 = self._read_volts(top_ch, FS_TOP)
+            v_top = (v_top1 + v_top2) / 2
         finally:
             # Let the coil current decay through R_REF before going high-Z (limits inductive kick).
             pin.init(self._Pin.OUT, value=0)

@@ -42,9 +42,10 @@ Source of truth: `firmware/src/hw_pins.py`.
 
 | Pin | Function |
 |---|---|
-| GP26 / ADC0 | CH-R2 node (DUT+), via 1 kΩ series + BAT54S clamp |
-| GP27 / ADC1 | CH-R2 top of 1 kΩ reference |
-| GP28 / ADC2 | CH-R2 top of 10 kΩ reference |
+| GP4 / GP5 | I²C0 SDA / SCL: ADS1115 module JM1 (0x48), MCP23017 U2 (0x20) and U3 (0x21) |
+| GP20 | EXP_RESET: both MCP23017 RESET (low = reset), pull-up R303 |
+| ADS1115 AIN0 | CH-R2 node (DUT+), via R_S + BAT54S clamp |
+| ADS1115 AIN1 / AIN2 | CH-R2 top of the 1 kΩ / 10 kΩ reference |
 | GP14 | CH-R2 drive, 1 kΩ range (output high = active, input = off) |
 | GP15 | CH-R2 drive, 10 kΩ range |
 | LED (WL_GPIO0) | Status: blinking = connecting, solid = ready |
