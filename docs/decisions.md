@@ -189,3 +189,10 @@ Bench finding (`docs/test-results/pcb-revA.md`, Stage 3): with J6 open the CH-R2
 - **Rev A:** D201 stays off. The ADS1115 is protected by R_S (1 kΩ) and the plug-in BAT54S clamp in JC1; fit the clamp before any coil is connected.
 - **Next revision / option:** a TVS with a higher stand-off (for example SMAJ6.5CA, same SMA footprint), to be checked for leakage at 3.3 V before ordering. It does not protect the ADS1115 itself, only R_S and the terminals against static.
 - **R210** is a 10 Ω through-hole resistor bent onto the 0805 pads (no 10 Ω 0805 on hand); 10.6 Ω measured end to end.
+
+### D29 · 2026-12-03 · accepted · Scope and order after the Rev A bring-up of CH-R2 and CH-PU
+The user wants, in this order:
+1. **Every pickup coil measurement** P1 to P6. P1 is done on the PCB. Next: CH-PU firmware (P4 dynamic, P6 loaded), the P5 sweep when the rotation rig is available, P2 (min/max logging while flexing the lead, software only), and the app waveform chart.
+2. **P3 insulation** only if it needs no PCB change. It does not: the lines (INS_EN, ADS1 AIN3, 3V3A, AGND) are on J10 (D24), so P3 is a small plug-in module (a 50 V boost module, a 1 MΩ sense resistor, read by the ADS1115) that still has to be bought and designed. It goes after the items above and after the trip.
+3. **CDI: trigger output only.** CH-TG drives the golden CDI and the golden ignition coil. No measurement or test of the CDI or the coil themselves yet. Needs bring-up stages 5 and 6 (12 V, ARM, CH-TG) and a trigger sequencer; the firing itself (stage 7) needs the ignition coil and a spark gap as the load (in India). A CDI is never fired without a load.
+4. **Later:** CDI testing (DC first, then AC), which needs the CH-HV module. **Last:** ignition coil and spark gap testing (DRV, CH-SP).
