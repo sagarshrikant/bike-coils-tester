@@ -157,7 +157,7 @@ class PickupInput:
         t0 = samples[0][0]
         return [s[0] - t0 for s in samples], [s[1] for s in samples]
 
-    def capture_pulse(self, **kw):
+    def capture_pulse(self, keep_samples=False, **kw):
         """One capture on the current range, converted to input volts and analysed."""
         times, v_node = self.capture(**kw)
         if not times:
@@ -167,6 +167,9 @@ class PickupInput:
         r_b = PU_RANGES[self.range][3]
         fs = pumath.full_scale(r_b)
         clipped = any(v < CLIP_NODE_V or v > pumath.ADC_VREF - CLIP_NODE_V for v in v_node)
+        if keep_samples:
+            res["times_us"] = times
+            res["v_in"] = v_in
         res["range"] = self.range
         res["full_scale_v"] = round(fs, 2)
         res["clipped"] = clipped
