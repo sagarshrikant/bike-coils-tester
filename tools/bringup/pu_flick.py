@@ -28,7 +28,7 @@ if not st["ok"]:
 input_ready = "Now connect the pickup to J7, then flick it within 15 s of the next message."
 print(input_ready)
 import time
-time.sleep(10)
+time.sleep(20)
 
 result = None
 for rng in AUTO_ORDER:
