@@ -115,3 +115,12 @@ Fitted: R410 to R415, R407, R403, R406, D401, PR1, PR2, R402, R405, R408, R409, 
 - Unpowered, Pico out: 3V3 to GND_L about 19 kΩ (V_BIAS divider R414 + R415 = 20 kΩ in parallel with the rest), GND_L to GND_P OL.
 - U404 pins: 1 = 3.29 V (3V3A), 5 and 7 = 0 V. U404 sits correctly. (An earlier confusion came from probing U404 instead of U401.)
 - V_BIAS divider R414/R415 midpoint 1.65 V. **U401 pin 1 (V_BIAS output) 1.65 V.** V_BIAS passes.
+
+## Stage 3: CH-R2 self-test (2026-12-03)
+
+Firmware with the MCP23017 driver and `ResistanceMeter.self_test()` (host tests: 16 passed). `tools/bringup/r2_selftest.py`, J6 empty, clamp in JC1:
+- cal1 (PR3, R_CAL1 510 Ω, 1k range): 510.89 Ω, +0.17 %, pass.
+- cal2 (PR4, R_CAL2 47 kΩ, 10k range): 46 772 Ω, -0.48 %, pass.
+- Overall `ok: True`. Both photo-relays, the expander lines EXP2.A6 / A7 and the reference resistors work. The relays opened again afterwards.
+
+**Stage 3 passed** except the extra known values (47 Ω, 1 kΩ, 10 kΩ), still to do on the bench.
