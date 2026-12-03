@@ -147,3 +147,10 @@ Pulses are measured against the rest level (the coil is a near-short, so the nod
 Waveform on ±5 V (terminal volts relative to rest): slow rise from 0.04 V to the +1.37 V peak over about 17 ms, a fast fall through zero to −0.24 V within about 1 ms, then settling to +0.1 V. Typical pickup shape.
 The three flicks were of different strength (hand flicks), so the amplitudes are not comparable between ranges; the amplitude versus RPM (P5) needs the rig.
 First attempt (before the fix): peaks read −1.40 / −1.67 V because the conversion used V_BIAS as the rest level; fixed by measuring the rest level first. Second attempt hit MemoryError (lists of tuples); fixed by using arrays.
+
+## Stage 4: load relays PR1 / PR2 (2026-12-03)
+
+`tools/bringup/pu_loads.py`, pickup disconnected, multimeter across J7 while the load is on (board powered).
+- PR1 on: about 1 kΩ (R_L1): correct.
+- PR2 on: 69 kΩ on the wrong range, then 16.2 to 16.6 kΩ on the 200k range, against about 9.5 kΩ expected. R405 itself measures 10 kΩ out of circuit, so the part is right. The reading is high because the board is powered: the V_BIAS source (1.65 V) behind the 203 kΩ divider pushes current against the meter's test current. Not a fault; PR2 does close and puts a load across J7.
+- A quantitative check of both loads should be done with the firmware and a known excitation (rig). Open item for P6.
