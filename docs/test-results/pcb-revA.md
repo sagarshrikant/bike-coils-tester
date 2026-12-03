@@ -136,3 +136,14 @@ CH-PU firmware (`mcp4822.py`, `pumath.py`, `pickup.py`), `tools/bringup/pu_check
 - Gain corrections are stored per range; the ±100 V step is high because of the 4066 on-resistance, which the correction absorbs.
 
 **Stage 4 self-test passed** (2026-12-03). Not yet done: the flick test with the golden pickup on J7, loads PR1/PR2 (P6), JC2 clamp module.
+
+## Stage 4: flick test with the golden pickup on J7 (2026-12-03)
+
+`tools/bringup/pu_flick.py`, JC2 clamp module fitted, golden pickup coil on J7, a small magnet or steel tab moved past the tip by hand.
+Pulses are measured against the rest level (the coil is a near-short, so the node rests at V_BIAS·(1 − ratio), not at V_BIAS). Sampling 57 kHz, 2050 samples per capture, no MemoryError after the array change.
+- ±100 V range: +0.975 V / −0.100 V, positive first (small: stepped to ±20 V).
+- ±20 V range: +1.085 V / −0.219 V, positive first.
+- ±5 V range: **+1.370 V / −0.285 V**, positive first, peak gap 1.08 ms, no advice (not small, not clipped).
+Waveform on ±5 V (terminal volts relative to rest): slow rise from 0.04 V to the +1.37 V peak over about 17 ms, a fast fall through zero to −0.24 V within about 1 ms, then settling to +0.1 V. Typical pickup shape.
+The three flicks were of different strength (hand flicks), so the amplitudes are not comparable between ranges; the amplitude versus RPM (P5) needs the rig.
+First attempt (before the fix): peaks read −1.40 / −1.67 V because the conversion used V_BIAS as the rest level; fixed by measuring the rest level first. Second attempt hit MemoryError (lists of tuples); fixed by using arrays.
