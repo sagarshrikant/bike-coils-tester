@@ -5,7 +5,7 @@ import json
 import time
 
 import rmath
-from hw_pins import R2_ADS_NODE, R2_RANGES
+from hw_pins import R2_ADS_NODE, R2_CAL, R2_RANGES
 
 FS_TOP = 4.096             # ADS1115 full scale for the top sense and for the node (volts)
 FS_LOW = 0.512             # finer range for a low node voltage (low ohms)
@@ -14,16 +14,20 @@ SETTLE_MS = 60             # coil L/R settling (pickup coils: up to ~1 H / 1 koh
 DISCHARGE_MS = 20
 SAMPLES = 8                # conversions per reading (860 SPS, about 10 ms)
 CAL_FILE = "cal.json"
+RELAY_MS = 10              # photo-relay turn-on time (a few ms) plus margin
+SELF_TEST_TOL = 0.03       # self-test pass window: +-3 % (ch-r2-pcb.md)
 
 # MicroPython has asyncio.sleep_ms; CPython (host tests) does not.
 _sleep_ms = getattr(asyncio, "sleep_ms", None) or (lambda ms: asyncio.sleep(ms / 1000))
 
 
 class ResistanceMeter:
-    def __init__(self, ads, pin_cls, cal_path=CAL_FILE):
-        """ads: object with read_volts(channel, full_scale) (ADS1115 driver or a fake)."""
+    def __init__(self, ads, pin_cls, cal_path=CAL_FILE, expanders=None):
+        """ads: object with read_volts(channel, full_scale) (ADS1115 driver or a fake).
+        expanders: {"EXP1": MCP23017, "EXP2": MCP23017}, needed only for self_test()."""
         self._Pin = pin_cls
         self._ads = ads
+        self._expanders = expanders or {}
         self._ranges = {}
         for name, (drive, top_ch, ref) in R2_RANGES.items():
             pin = pin_cls(drive, pin_cls.IN)          # high-Z = range off
@@ -97,6 +101,33 @@ class ResistanceMeter:
             "samples": SAMPLES,
             "t_ms": time.ticks_ms() if hasattr(time, "ticks_ms") else int(time.time() * 1000),
         }
+
+    async def self_test(self, tol=SELF_TEST_TOL):
+        """Clips open: switch each reference across the terminals and check the reading.
+        A result far below nominal usually means something is connected: remove the clips."""
+        if not self._expanders:
+            raise RuntimeError("self test needs the expanders")
+        results = {}
+        async with self._lock:
+            for name, (exp, port, bit, ref_ohms, rng) in R2_CAL.items():
+                ex = self._expanders[exp]
+                ex.write(port, bit, 1)
+                try:
+                    await _sleep_ms(RELAY_MS)
+                    r = await self._measure_range(rng)
+                finally:
+                    ex.write(port, bit, 0)       # relay open again, driven low (same as the pull-down)
+                raw = r["raw_ohms"]
+                err = None if raw is None else (raw - ref_ohms) / ref_ohms
+                results[name] = {
+                    "range": rng,
+                    "expected_ohms": ref_ohms,
+                    "ohms": _round(raw, 2),
+                    "error_pct": None if err is None else round(err * 100, 2),
+                    "status": r["status"],
+                    "pass": r["status"] == "ok" and err is not None and abs(err) <= tol,
+                }
+        return {"ok": all(v["pass"] for v in results.values()), "results": results}
 
     async def calibrate_zero(self):
         """Clips shorted together: store the lead resistance measured on the 1k range."""

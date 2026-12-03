@@ -16,4 +16,15 @@ R2_RANGES = {
     "10k": (15, 2, 10000.0),  # AIN2: top of R_REF2
 }
 
+# --- MCP23017 expanders (logic side) ---
+EXP1_ADDR = 0x20        # U2
+EXP2_ADDR = 0x21        # U3
+
+# CH-R2 self-test photo-relays across the DUT terminals (clips open):
+# name: (expander, port, bit, ohms of the reference, range that measures it)
+R2_CAL = {
+    "cal1": ("EXP2", "A", 6, 510.0, "1k"),      # PR3, R_CAL1 510 ohm 0.1 % (D25)
+    "cal2": ("EXP2", "A", 7, 47000.0, "10k"),   # PR4, R_CAL2 47 kohm 0.1 %
+}
+
 STATUS_LED = "LED"      # Pico W on-board LED (driven by the CYW43 chip)

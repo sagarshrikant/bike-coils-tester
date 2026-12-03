@@ -19,9 +19,10 @@ sys.path.insert(0, os.path.join(HERE, "..", "src"))
 
 import rmath  # noqa: E402
 import ads1115  # noqa: E402
+import mcp23017  # noqa: E402
 import resistance  # noqa: E402
 import app  # noqa: E402
-from hw_pins import R2_ADS_NODE, R2_RANGES  # noqa: E402
+from hw_pins import R2_ADS_NODE, R2_CAL, R2_RANGES  # noqa: E402
 
 resistance.SETTLE_MS = 0
 resistance.DISCHARGE_MS = 0
@@ -36,6 +37,14 @@ class Circuit:
     def __init__(self, r_dut):
         self.r_dut = r_dut   # None = open
         self.pins = {}
+        self.cal_on = {}     # closed self-test relays: name -> ohms
+
+    def r_eff(self):
+        """DUT in parallel with any closed self-test reference. None = open."""
+        g = 0.0 if self.r_dut is None else 1.0 / max(self.r_dut, 1e-6)
+        for ohms in self.cal_on.values():
+            g += 1.0 / ohms
+        return None if g == 0 else 1.0 / g
 
     def active(self):
         on = [(p, rng) for rng, (p, top, ref) in R2_RANGES.items()
@@ -49,12 +58,13 @@ class Circuit:
             return 0.0
         _, top_ch, ref = R2_RANGES[rng]
         r_series = self.R_GPIO + ref
-        if self.r_dut is None:
+        r = self.r_eff()
+        if r is None:
             i = 0.0
         else:
-            i = self.VDD / (r_series + self.r_dut)
+            i = self.VDD / (r_series + r)
         v_pin = self.VDD - i * self.R_GPIO
-        v_node = self.VDD if self.r_dut is None else i * self.r_dut
+        v_node = self.VDD if r is None else i * r
         if channel == top_ch:
             return v_pin
         return v_node        # node channel, or the inactive range's top sense (reads node through R_REF)
@@ -70,6 +80,20 @@ class Circuit:
                 return code * lsb
 
         return FakeADS()
+
+    def expanders(self):
+        circuit = self
+
+        class FakeExpander:
+            def write(self, port, bit, value):
+                for name, (exp, p, b, ohms, rng) in R2_CAL.items():
+                    if (p, b) == (port, bit):
+                        if value:
+                            circuit.cal_on[name] = ohms
+                        else:
+                            circuit.cal_on.pop(name, None)
+
+        return {"EXP1": FakeExpander(), "EXP2": FakeExpander()}
 
     def pin_cls(self):
         circuit = self
@@ -89,7 +113,8 @@ class Circuit:
 
 def make_meter(r_dut, cal_dir):
     c = Circuit(r_dut)
-    return c, resistance.ResistanceMeter(c.ads(), c.pin_cls(), os.path.join(cal_dir, "cal.json"))
+    return c, resistance.ResistanceMeter(c.ads(), c.pin_cls(), os.path.join(cal_dir, "cal.json"),
+                                                 expanders=c.expanders())
 
 
 def run(coro):
@@ -137,6 +162,37 @@ def test_ads1115_read_and_sign():
     assert data == bytes([0xD3, 0xE3])                    # AIN1, otherwise as above
     assert adc.read_raw(0) == 16384
     assert ads1115.ADS1115(FakeI2C(-100), 0x48).read_raw(0) == -100
+
+
+class FakeExpanderI2C:
+    """Register file of an MCP23017: IODIR resets to 0xFF, latch to 0, inputs read the pull defaults."""
+    def __init__(self, pulled=0x04):
+        self.regs = {0x00: 0xFF, 0x01: 0xFF, 0x12: pulled, 0x13: 0x00, 0x14: 0x00, 0x15: 0x00}
+        self.pulled = pulled
+
+    def readfrom_mem(self, addr, reg, n):
+        if reg == 0x12:                                   # GPIOA: outputs show the latch, inputs the pull
+            out = ~self.regs[0x00] & 0xFF
+            return bytes([(self.regs[0x14] & out) | (self.pulled & ~out & 0xFF)])
+        return bytes([self.regs[reg]])
+
+    def writeto_mem(self, addr, reg, data):
+        self.regs[reg] = data[0]
+
+
+def test_mcp23017_write_release_read():
+    i2c = FakeExpanderI2C()
+    ex = mcp23017.MCP23017(i2c, 0x21)
+    ex.write("A", 6, 1)
+    assert i2c.regs[0x14] == 0x40 and i2c.regs[0x00] == 0xFF & ~0x40   # latch high, bit 6 is an output
+    assert ex.read("A", 6) == 1
+    ex.write("A", 6, 0)
+    assert i2c.regs[0x14] == 0x00 and ex.read("A", 6) == 0
+    ex.release("A", 6)
+    assert i2c.regs[0x00] == 0xFF                                       # back to input
+    assert ex.read("A", 2) == 1                                         # the pulled default (PU_RANGE100)
+    ex.write("B", 7, 1)
+    assert i2c.regs[0x15] == 0x80 and i2c.regs[0x01] == 0x7F
 
 
 def test_ads1115_timeout():
@@ -201,6 +257,27 @@ def test_ranges_released_after_measure():
         run(m.measure("auto"))
         for rng, (pin, _, _) in R2_RANGES.items():
             assert c.pins[pin] == ("in", None), (rng, c.pins[pin])
+
+
+def test_self_test_passes_with_open_clips():
+    with tempfile.TemporaryDirectory() as d:
+        c, m = make_meter(None, d)
+        res = run(m.self_test())
+        assert res["ok"], res
+        assert abs(res["results"]["cal1"]["error_pct"]) < 1.0, res
+        assert abs(res["results"]["cal2"]["error_pct"]) < 1.0, res
+        assert c.cal_on == {}                       # both relays open again
+        for rng, (pin, _, _) in R2_RANGES.items():
+            assert c.pins[pin] == ("in", None)
+
+
+def test_self_test_fails_with_something_connected():
+    with tempfile.TemporaryDirectory() as d:
+        c, m = make_meter(1000.0, d)               # a 1 kohm resistor on the clips
+        res = run(m.self_test())
+        assert not res["ok"], res
+        assert not res["results"]["cal1"]["pass"]  # 510 || 1000 = 338 ohm
+        assert c.cal_on == {}
 
 
 def test_zero_calibration_persists():
