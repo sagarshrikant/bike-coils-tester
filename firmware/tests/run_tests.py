@@ -536,6 +536,8 @@ def test_pickup_self_test_passes():
     res = pu.self_test()
     assert res["ok"], res
     assert abs(res["v_bias"] - 1.65) < 0.01
+    assert not res["results"]["100"]["comparators_judged"]      # 23 mV step: states reported only
+    assert res["results"]["20"]["comparators_judged"] and res["results"]["5"]["comparators_judged"]
     for name in ("100", "20", "5"):
         assert abs(res["results"][name]["error_pct"]) < 2.0, res["results"][name]
         assert abs(pu.gain[name] - 1.0) < 0.02

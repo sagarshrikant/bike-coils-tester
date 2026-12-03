@@ -8,6 +8,9 @@ from hw_pins import PU_LOADS, PU_RANGES, PU_TEST, PU_VBIAS
 
 SETTLE_MS = 20             # after a range or test-drive change
 SELF_TEST_TOL = 0.10       # +-10 % of the calculated step (ch-pu-pickup.md)
+COMP_MIN_STEP = 0.05       # below this step (the 100 V range, 23 mV) buffer offsets and comparator
+                           # hysteresis are as large as the thresholds: the comparator states are
+                           # reported but not judged
 AUTO_ORDER = ["100", "20", "5"]       # least sensitive first
 LOW_FRACTION = 0.15        # peak below this part of full scale: step to a more sensitive range
 CLIP_NODE_V = 0.15         # node within this of a rail: the buffer or ADC is clipping
@@ -114,13 +117,16 @@ class PickupInput:
                 # polarity-agnostic: each comparator must change state when its threshold is crossed
                 pos_toggles = cmp_hi[0] != idle[0]
                 neg_toggles = cmp_lo[1] != idle[1]
+                judge_cmp = expected >= COMP_MIN_STEP
                 results[name] = {
                     "step_v": round(step, 4),
                     "expected_v": round(expected, 4),
                     "error_pct": round(err * 100, 2),
                     "pos_comparator_toggles": pos_toggles,
                     "neg_comparator_toggles": neg_toggles,
-                    "pass": abs(err) <= tol and pos_toggles and neg_toggles,
+                    "comparators_judged": judge_cmp,
+                    "comparator_states": {"idle": idle, "low": cmp_lo, "high": cmp_hi},
+                    "pass": abs(err) <= tol and (not judge_cmp or (pos_toggles and neg_toggles)),
                 }
         finally:
             self.safe()
