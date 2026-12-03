@@ -387,8 +387,8 @@ class PUSim:
         if d != "rel":
             k = rb / (pumath.R_INJ + pumath.R_TOP + rb) * self.k_error.get(rng, 1.0)
             v += ((3.3 if d == 1 else 0.0) - self.VB) * k
-        if self.signal:
-            v += self.signal(self.reads) * pumath.ratio(rb)
+        if self.signal:                # the pickup is connected: node = V_BIAS + ratio * (Vin - V_BIAS)
+            v += (self.signal(self.reads) - self.VB) * pumath.ratio(rb)
         return max(0.02, min(3.28, v))
 
     def adc(self):

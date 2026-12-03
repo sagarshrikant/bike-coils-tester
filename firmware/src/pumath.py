@@ -56,7 +56,8 @@ def analyze(times_us, v_in, thr_frac=0.2):
         return out
     thr = thr_frac * big
     first = None
-    for v in v_in:
+    for i in range(len(v_in)):
+        v = v_in[i]
         if v > thr:
             first = "pos"
             break
@@ -68,6 +69,11 @@ def analyze(times_us, v_in, thr_frac=0.2):
     out["t_neg_us"] = times_us[neg_i]
     out["peak_gap_us"] = abs(times_us[pos_i] - times_us[neg_i])
     # width of the pulse above the threshold, either polarity (first crossing to last crossing)
-    idx = [i for i, v in enumerate(v_in) if abs(v) > thr]
-    out["width_us"] = times_us[idx[-1]] - times_us[idx[0]] if idx else 0
+    first_i = last_i = None
+    for i in range(len(v_in)):
+        if abs(v_in[i]) > thr:
+            if first_i is None:
+                first_i = i
+            last_i = i
+    out["width_us"] = times_us[last_i] - times_us[first_i] if first_i is not None else 0
     return out

@@ -2,7 +2,7 @@
 #   mpremote connect /dev/ttyACM0 fs cp -r firmware/src/. :       (after a firmware change)
 #   mpremote connect /dev/ttyACM0 run tools/bringup/pu_flick.py
 # Starts on the +-100 V range. After "FLICK NOW" you have 15 s: pass a steel tab (a screwdriver tip) quickly
-# past the pickup tip. If nothing triggers or the pulse is small, the script steps to a more sensitive range
+# past the pickup tip (a small magnet moved quickly past the coil gives a much bigger pulse). If nothing triggers or the pulse is small, the script steps to a more sensitive range
 # and asks for another flick. Needs the self-test result (per-range gain), so J7 is read after the self-test.
 from machine import ADC, I2C, Pin, SPI
 
@@ -43,9 +43,10 @@ for rng in AUTO_ORDER:
     if result.get("advice") and "clipped" in result["advice"]:
         break
 if result and "times_us" in result:
-    step = max(1, len(result["times_us"]) // 60)
-    print("t_us, volts at the terminals (every %d samples):" % step)
-    for t, vv in list(zip(result["times_us"], result["v_in"]))[::step]:
-        print(t, round(vv, 3))
+    n = len(result["times_us"])
+    step = max(1, n // 60)
+    print("t_us, volts at the terminals relative to rest (every %d samples):" % step)
+    for i in range(0, n, step):
+        print(result["times_us"][i], round(result["v_in"][i], 3))
 pu.safe()
 print("done, safe state")

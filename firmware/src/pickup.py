@@ -1,6 +1,8 @@
 # CH-PU pickup input driver: range switches, loads, self-test, threshold DAC and waveform capture.
 # Hardware is injected (expanders, ADC, DAC, comparator pins) so the host tests can use fakes.
+import gc
 import time
+from array import array
 
 import pumath
 import rmath
@@ -17,6 +19,7 @@ CLIP_NODE_V = 0.15         # node within this of a rail: the buffer or ADC is cl
 
 _sleep_ms = getattr(time, "sleep_ms", None) or (lambda ms: time.sleep(ms / 1000))
 _ticks_us = getattr(time, "ticks_us", None) or (lambda: int(time.monotonic() * 1e6))
+_ticks_diff = getattr(time, "ticks_diff", None) or (lambda a, b: a - b)
 
 
 class PickupInput:
@@ -135,38 +138,66 @@ class PickupInput:
                 "results": results}
 
     # --- waveform capture ---
-    def capture(self, n=2000, trigger_v=0.05, timeout_ms=5000, pre=50):
-        """Wait until the node leaves its baseline by trigger_v, then record n samples.
+    def capture(self, n=2000, trigger_v=0.015, timeout_ms=5000, pre=50):
+        """Wait until the node leaves its rest level by trigger_v, then record n samples.
 
-        Returns (times_us, node_volts) with t = 0 at the first recorded sample (pre-trigger kept)."""
+        Returns (times_us, raw, base_v): times relative to the first kept sample, the raw 16-bit ADC
+        readings (pre-trigger samples included) and the rest level (node volts) measured first.
+        Compact arrays are used so the Pico heap does not fragment."""
+        gc.collect()
         base = self.read_node(32)
-        ring = []
+        ring_t = array("I", range(pre))
+        ring_r = array("H", range(pre))
+        k = 0
         t_start = _ticks_us()
         while True:
-            v = pumath.adc_to_volts(self._adc.read_u16())
-            if abs(v - base) > trigger_v:
+            raw = self._adc.read_u16()
+            t = _ticks_us()
+            if abs(pumath.adc_to_volts(raw) - base) > trigger_v:
                 break
-            ring.append((_ticks_us(), v))
-            if len(ring) > pre:
-                ring.pop(0)
-            if (_ticks_us() - t_start) > timeout_ms * 1000:
-                return [], []
-        samples = ring + [(_ticks_us(), v)]
-        for _ in range(n - 1):
-            samples.append((_ticks_us(), pumath.adc_to_volts(self._adc.read_u16())))
-        t0 = samples[0][0]
-        return [s[0] - t0 for s in samples], [s[1] for s in samples]
+            ring_t[k % pre] = t
+            ring_r[k % pre] = raw
+            k += 1
+            if _ticks_diff(t, t_start) > timeout_ms * 1000:
+                return [], [], base
+        kept = min(k, pre)
+        total = kept + n
+        times = array("I", range(total))
+        rawv = array("H", range(total))
+        for i in range(kept):                     # pre-trigger samples in time order
+            j = (k - kept + i) % pre
+            times[i] = ring_t[j]
+            rawv[i] = ring_r[j]
+        times[kept] = t
+        rawv[kept] = raw
+        for i in range(kept + 1, total):
+            rawv[i] = self._adc.read_u16()
+            times[i] = _ticks_us()
+        t0 = times[0]
+        for i in range(total):
+            times[i] = _ticks_diff(times[i], t0)
+        return times, rawv, base
 
     def capture_pulse(self, keep_samples=False, **kw):
-        """One capture on the current range, converted to input volts and analysed."""
-        times, v_node = self.capture(**kw)
-        if not times:
+        """One capture on the current range, as terminal volts relative to the rest level, analysed.
+
+        The pickup coil is a near-short, so the rest level is not V_BIAS: it is measured first."""
+        times, rawv, base = self.capture(**kw)
+        if not len(times):
             return {"status": "no_signal", "range": self.range}
-        v_in = [self.input_volts(v) for v in v_node]
-        res = pumath.analyze(times, v_in)
         r_b = PU_RANGES[self.range][3]
+        scale = pumath.ratio(r_b) * self.gain[self.range]
+        v_in = array("f", range(len(rawv)))
+        lo = int(CLIP_NODE_V / pumath.ADC_VREF * pumath.ADC_FULL)
+        hi = pumath.ADC_FULL - lo
+        clipped = False
+        for i in range(len(rawv)):
+            r = rawv[i]
+            v_in[i] = (pumath.adc_to_volts(r) - base) / scale
+            if r < lo or r > hi:
+                clipped = True
+        res = pumath.analyze(times, v_in)
         fs = pumath.full_scale(r_b)
-        clipped = any(v < CLIP_NODE_V or v > pumath.ADC_VREF - CLIP_NODE_V for v in v_node)
         if keep_samples:
             res["times_us"] = times
             res["v_in"] = v_in
@@ -182,17 +213,4 @@ class PickupInput:
             res["advice"] = "clipped on the highest range: signal too large"
         elif peak < LOW_FRACTION * fs and self.range != AUTO_ORDER[-1]:
             res["advice"] = "small: use a more sensitive range and flick again"
-        return res
-
-    def capture_auto(self, max_attempts=3, **kw):
-        """Start on the highest range; step to a more sensitive one while the peak is small.
-        Each step needs a new flick (one pulse cannot be captured twice)."""
-        self.set_range(AUTO_ORDER[0])
-        res = {"status": "no_signal"}
-        for _ in range(max_attempts):
-            res = self.capture_pulse(**kw)
-            if res.get("status") != "ok" or res.get("advice") is None or "small" not in res["advice"]:
-                break
-            nxt = AUTO_ORDER[AUTO_ORDER.index(self.range) + 1]
-            self.set_range(nxt)
         return res
