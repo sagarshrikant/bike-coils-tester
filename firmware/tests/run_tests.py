@@ -20,9 +20,12 @@ sys.path.insert(0, os.path.join(HERE, "..", "src"))
 import rmath  # noqa: E402
 import ads1115  # noqa: E402
 import mcp23017  # noqa: E402
+import mcp4822  # noqa: E402
+import pickup  # noqa: E402
+import pumath  # noqa: E402
 import resistance  # noqa: E402
 import app  # noqa: E402
-from hw_pins import R2_ADS_NODE, R2_CAL, R2_RANGES  # noqa: E402
+from hw_pins import PU_LOADS, PU_RANGES, PU_TEST, R2_ADS_NODE, R2_CAL, R2_RANGES  # noqa: E402
 
 resistance.SETTLE_MS = 0
 resistance.DISCHARGE_MS = 0
@@ -349,6 +352,231 @@ def test_http_over_tcp_with_cors():
     assert b"Access-Control-Allow-Origin: *" in head
     r = json.loads(body)
     assert r["status"] == "ok" and abs(r["ohms"] - 1000) < 20
+
+
+# ---------------------------------------------------------------- CH-PU simulation
+class PUSim:
+    """Divider, V_BIAS, PU_TEST drive, two comparators and an optional pickup signal."""
+    VB = 1.65
+
+    def __init__(self):
+        self.lines = {}        # (expander, port, bit) -> 1, 0 or "rel"
+        self.log = []          # every expander write, in order
+        self.reads = 0
+        self.dac = [0.0, 0.0]
+        self.signal = None     # function(read_index) -> volts at the J7 terminals
+        self.k_error = {}      # range -> error factor on the injection step
+
+    def state(self, spec):
+        return self.lines.get((spec[0], spec[1], spec[2]), "rel")
+
+    def active_range(self):
+        on = [n for n, spec in PU_RANGES.items() if self.state(spec) == 1]
+        assert len(on) <= 1, "two ranges on at once: %s" % on
+        if on:
+            return on[0]
+        return "100" if self.state(PU_RANGES["100"]) == "rel" else None   # pull-up default
+
+    def node(self):
+        rng = self.active_range()
+        if rng is None:
+            return self.VB
+        rb = PU_RANGES[rng][3]
+        v = self.VB
+        d = self.state(PU_TEST)
+        if d != "rel":
+            k = rb / (pumath.R_INJ + pumath.R_TOP + rb) * self.k_error.get(rng, 1.0)
+            v += ((3.3 if d == 1 else 0.0) - self.VB) * k
+        if self.signal:
+            v += self.signal(self.reads) * pumath.ratio(rb)
+        return max(0.02, min(3.28, v))
+
+    def adc(self):
+        sim = self
+
+        class FakeADC:
+            def read_u16(self):
+                sim.reads += 1
+                return int(sim.node() / 3.3 * 65535)
+
+        return FakeADC()
+
+    def expanders(self):
+        sim = self
+
+        class FakeEx:
+            def __init__(self, name):
+                self.name = name
+
+            def write(self, port, bit, value):
+                sim.lines[(self.name, port, bit)] = value
+                sim.log.append((self.name, port, bit, value))
+
+            def release(self, port, bit):
+                sim.lines[(self.name, port, bit)] = "rel"
+                sim.log.append((self.name, port, bit, "rel"))
+
+        return {"EXP1": FakeEx("EXP1"), "EXP2": FakeEx("EXP2")}
+
+    def dac_obj(self):
+        sim = self
+
+        class FakeDAC:
+            def write_volts(self, ch, v):
+                sim.dac[ch] = v
+
+        return FakeDAC()
+
+    def pins(self):
+        sim = self
+
+        class P:
+            def __init__(self, ch):
+                self.ch = ch
+
+            def value(self):
+                v = sim.node()
+                return int(v > sim.dac[0]) if self.ch == 0 else int(v < sim.dac[1])
+
+        return P(0), P(1)
+
+
+def make_pu(sim=None):
+    sim = sim or PUSim()
+    pos, neg = sim.pins()
+    pu = pickup.PickupInput(sim.expanders(), sim.adc(), sim.dac_obj(), pos, neg)
+    return sim, pu
+
+
+def fake_clock():
+    t = [0]
+
+    def clock():
+        t[0] += 10
+        return t[0]
+
+    return clock
+
+
+pickup.SETTLE_MS = 0
+pickup._sleep_ms = lambda ms: None
+
+
+def test_mcp4822_command_and_spi():
+    assert mcp4822.code_for_volts(1.65) == 3300 and mcp4822.code_for_volts(9) == 4095
+    assert mcp4822.code_for_volts(-1) == 0
+    assert mcp4822.command(0, 3300) == 0x3000 + 3300
+    assert mcp4822.command(1, 3300) == 0xB000 + 3300
+
+    class Spi:
+        def __init__(self):
+            self.sent = []
+
+        def write(self, b):
+            self.sent.append((cs.v, bytes(b)))
+
+    class Cs:
+        v = 1
+
+        def value(self, x):
+            self.v = x
+
+    cs = Cs()
+    spi = Spi()
+    dac = mcp4822.MCP4822(spi, cs)
+    dac.write_volts(1, 1.65)
+    assert spi.sent == [(0, bytes([0xBC, 0xE4]))], spi.sent      # CS low while sending, 0xB000 + 3300
+    assert cs.v == 1
+
+
+def test_pumath_ratios_and_steps():
+    assert abs(pumath.ratio(84500) - 0.2970) < 1e-3
+    assert abs(pumath.full_scale(84500) - 5.05) < 0.02
+    assert abs(pumath.full_scale(16500) - 19.7) < 0.1
+    assert abs(pumath.full_scale(3000) - 101.5) < 0.5
+    assert abs(pumath.expected_step(84500) - 0.553) < 0.01
+    assert abs(pumath.expected_step(16500) - 0.1247) < 0.003
+    assert abs(pumath.expected_step(3000) - 0.0234) < 0.001
+    ts = list(range(0, 100, 10))
+    r = pumath.analyze(ts, [0, 0, 5, 10, 2, -3, -8, -2, 0, 0])
+    assert r["status"] == "ok" and r["first"] == "pos" and r["pos_peak"] == 10 and r["neg_peak"] == -8
+    assert r["peak_gap_us"] == 30 and r["width_us"] > 0
+    assert pumath.analyze(ts, [0] * 10)["status"] == "no_signal"
+    assert pumath.analyze([], [])["status"] == "no_data"
+
+
+def test_pickup_range_break_before_make():
+    sim, pu = make_pu()
+    pu.set_range("20")
+    writes = [w for w in sim.log]
+    assert writes[-1] == ("EXP1", "A", 1, 1), writes          # the new range goes on last
+    assert set(w[3] for w in writes[:-1]) == {0}              # everything else was switched off first
+    assert sim.active_range() == "20" and pu.range == "20"
+    try:
+        pu.set_range("50")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("expected ValueError")
+
+
+def test_pickup_safe_state_and_loads():
+    sim, pu = make_pu()
+    pu.set_range("5")
+    pu.set_load("1k", True)
+    pu.drive_test(1)
+    pu.safe()
+    for spec in list(PU_RANGES.values()) + list(PU_LOADS.values()) + [PU_TEST]:
+        assert sim.state(spec) == "rel", spec                  # released = the hardware default
+    assert sim.active_range() == "100" and pu.range == "100"
+
+
+def test_pickup_self_test_passes():
+    sim, pu = make_pu()
+    res = pu.self_test()
+    assert res["ok"], res
+    assert abs(res["v_bias"] - 1.65) < 0.01
+    for name in ("100", "20", "5"):
+        assert abs(res["results"][name]["error_pct"]) < 2.0, res["results"][name]
+        assert abs(pu.gain[name] - 1.0) < 0.02
+    assert sim.active_range() == "100"                         # left in the safe state
+
+
+def test_pickup_self_test_detects_a_wrong_divider():
+    sim, pu = make_pu()
+    sim.k_error["20"] = 0.7                                   # the 20 V range gives 30 % too little
+    res = pu.self_test()
+    assert not res["ok"] and not res["results"]["20"]["pass"], res
+    assert res["results"]["100"]["pass"] and res["results"]["5"]["pass"]
+
+
+def test_pickup_capture_pulse():
+    pickup._ticks_us = fake_clock()
+
+    def pulse(amp):
+        def sig(i):                                           # biphasic pulse starting at read 300
+            k = i - 300
+            if 0 <= k < 15:
+                return amp
+            if 15 <= k < 30:
+                return -0.8 * amp
+            return 0.0
+        return sig
+
+    sim, pu = make_pu()
+    pu.set_range("100")
+    sim.signal = pulse(40.0)
+    r = pu.capture_pulse(n=200)
+    assert r["status"] == "ok" and r["first"] == "pos", r
+    assert abs(r["pos_peak"] - 40.0) < 1.5 and abs(r["neg_peak"] + 32.0) < 1.5, r
+    assert not r["clipped"] and r["advice"] is None, r
+    sim, pu = make_pu()
+    sim.signal = pulse(10.0)                                  # 10 V on a 100 V range: too small
+    r = pu.capture_pulse(n=200)
+    assert r["status"] == "ok" and "small" in r["advice"], r
+    sim, pu = make_pu()
+    r = pu.capture_pulse(n=50, timeout_ms=1)                  # no pulse: times out
+    assert r["status"] == "no_signal", r
 
 
 def main():

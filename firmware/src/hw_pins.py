@@ -27,4 +27,25 @@ R2_CAL = {
     "cal2": ("EXP2", "A", 7, 47000.0, "10k"),   # PR4, R_CAL2 47 kohm 0.1 %
 }
 
+# --- CH-PU: pickup input (Mainboard Rev A) ---
+PU_ADC = 26             # GP26 / ADC0: PU_SIG, the buffered pickup waveform
+PU_POS = 2              # GP2: comparator output, positive threshold (VTHP)
+PU_NEG = 3              # GP3: comparator output, negative threshold (VTHN)
+PU_DAC_CS = 17          # GP17: MCP4822 chip select (U404)
+SPI_ID = 0
+SPI_SCK = 18            # GP18
+SPI_MOSI = 19           # GP19
+PU_VBIAS = 1.65         # nominal; the firmware measures the real value
+PU_RANGES = {
+    # name: (expander, port, bit, bottom leg ohms)  only one is on at a time; default after reset is "100"
+    "5": ("EXP1", "A", 0, 84500.0),     # PU_RANGE5, R_B5, full scale about +-5 V
+    "20": ("EXP1", "A", 1, 16500.0),    # PU_RANGE20, R_B20, about +-20 V
+    "100": ("EXP1", "A", 2, 3000.0),    # PU_RANGE100, R_B100, about +-100 V
+}
+PU_LOADS = {
+    "1k": ("EXP1", "A", 3),             # PU_LOAD1, PR1 + R_L1 1 kohm
+    "10k": ("EXP1", "A", 4),            # PU_LOAD2, PR2 + R_L2 10 kohm
+}
+PU_TEST = ("EXP1", "A", 5)              # PU_TEST: self-test drive through R_INJ 220 kohm (hi-Z when idle)
+
 STATUS_LED = "LED"      # Pico W on-board LED (driven by the CYW43 chip)

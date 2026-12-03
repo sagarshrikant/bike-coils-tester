@@ -1,0 +1,73 @@
+# Pure maths for CH-PU (pickup input). No hardware imports: runs on the host (firmware/tests).
+# Units: volts, ohms, microseconds. "node" = the divider node after the V_BIAS offset
+# (what the ADC sees); "input" = the voltage at the J7 terminals.
+
+R_TOP = 200000.0      # R_T1 + R_T2 (2 x 100 kohm)
+R_INJ = 220000.0      # self-test injection resistor
+NODE_FS = 1.5         # usable swing at the node either side of V_BIAS (full scale of a range)
+ADC_VREF = 3.3        # Pico ADC reference (3V3), only a display scale; the ratios cancel it
+ADC_FULL = 65535
+
+
+def adc_to_volts(raw):
+    return raw * ADC_VREF / ADC_FULL
+
+
+def ratio(r_b):
+    """Divider ratio input -> node for a bottom leg of r_b ohms."""
+    return r_b / (R_TOP + r_b)
+
+
+def full_scale(r_b):
+    """Input voltage at the end of the range (node at V_BIAS +- NODE_FS)."""
+    return NODE_FS / ratio(r_b)
+
+
+def expected_step(r_b, v_drive=3.3):
+    """Node swing between PU_TEST driven low and high, J7 open: v_drive * r_b / (R_INJ + R_TOP + r_b)."""
+    return v_drive * r_b / (R_INJ + R_TOP + r_b)
+
+
+def node_to_input(v_node, v_bias, r_b, gain=1.0):
+    """Terminal voltage from a node voltage. gain = measured self-test step / expected step (per range)."""
+    return (v_node - v_bias) / (ratio(r_b) * gain)
+
+
+def thresholds(v_bias, offset):
+    """(VTHP, VTHN) node voltages for comparator thresholds +- offset around V_BIAS."""
+    return v_bias + offset, v_bias - offset
+
+
+def analyze(times_us, v_in, thr_frac=0.2):
+    """Describe one pickup pulse (a flick or a tooth passing).
+
+    times_us, v_in: equal-length sequences (input volts, V_BIAS already removed).
+    Returns peaks, which polarity came first, and the time between the two peaks.
+    """
+    if not v_in:
+        return {"status": "no_data"}
+    pos_i = max(range(len(v_in)), key=lambda i: v_in[i])
+    neg_i = min(range(len(v_in)), key=lambda i: v_in[i])
+    pos, neg = v_in[pos_i], v_in[neg_i]
+    big = max(abs(pos), abs(neg))
+    out = {"status": "ok", "pos_peak": pos, "neg_peak": neg, "samples": len(v_in)}
+    if big <= 0:
+        out["status"] = "no_signal"
+        return out
+    thr = thr_frac * big
+    first = None
+    for v in v_in:
+        if v > thr:
+            first = "pos"
+            break
+        if v < -thr:
+            first = "neg"
+            break
+    out["first"] = first
+    out["t_pos_us"] = times_us[pos_i]
+    out["t_neg_us"] = times_us[neg_i]
+    out["peak_gap_us"] = abs(times_us[pos_i] - times_us[neg_i])
+    # width of the pulse above the threshold, either polarity (first crossing to last crossing)
+    idx = [i for i, v in enumerate(v_in) if abs(v) > thr]
+    out["width_us"] = times_us[idx[-1]] - times_us[idx[0]] if idx else 0
+    return out
