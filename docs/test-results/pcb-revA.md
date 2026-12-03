@@ -108,3 +108,10 @@ The ADS1115 and the I²C path work. **Finding:** with J6 open the node sits 12 m
 
 **Golden pickup coil on J6, clamp fitted (2026-12-02):** 1k range 500.11 Ω (v_node 1.0745 V, v_top 3.2232 V), 10k range 503.46 Ω, auto 500.14 Ω on the 1k range.
 Phase 1 perfboard: 508.66 Ω (+1.2 % against the multimeter's 502 to 503 Ω). PCB: 500.1 Ω, which is 0.5 % to 0.6 % below the multimeter value. The multimeter was not read right before this run (step 63 open); its own lead resistance and tolerance can account for 1 to 2 Ω, and the PCB agreed within 0.3 % with the 100 Ω and within 0.1 % with the 47 kΩ resistors.
+
+## Stage 4: CH-PU, first power-on (2026-12-03)
+
+Fitted: R410 to R415, R407, R403, R406, D401, PR1, PR2, R402, R405, R408, R409, J7, JC2, socket and chip U404 (MCP4822-E/P). Peak-hold parts were fitted earlier. R412 now 3 kΩ 0.1 %.
+- Unpowered, Pico out: 3V3 to GND_L about 19 kΩ (V_BIAS divider R414 + R415 = 20 kΩ in parallel with the rest), GND_L to GND_P OL.
+- U404 pins: 1 = 3.29 V (3V3A), 5 and 7 = 0 V. U404 sits correctly. (An earlier confusion came from probing U404 instead of U401.)
+- V_BIAS divider R414/R415 midpoint 1.65 V. **U401 pin 1 (V_BIAS output) 1.65 V.** V_BIAS passes.
