@@ -89,7 +89,7 @@ range resistors, R_INJ, D401 (120 V TVS), PR1/PR2 with the load resistors, JC2 w
 - [ ] After reset, the ±100 V range is selected (PU_RANGE100 high) and both loads are off.
 - [x] PU_TEST self-test on all three ranges: steps of about 0.56 V / 0.12 V / 0.023 V at the ADC, each within ± 10 %.
 - [x] MCP4822 thresholds: PU_POS / PU_NEG toggle when the DAC thresholds are set below the self-test step.
-- [ ] Flick test with the golden pickup on J7: waveform, +peak, −peak, polarity order. Loads PR2 (10 kΩ), then PR1 (1 kΩ). **Phase 2 work starts here.**
+- [x] Flick test with the golden pickup on J7 (2026-12-03, first waveform captured): waveform, +peak, −peak, polarity order. Loads PR2 (10 kΩ), then PR1 (1 kΩ). **Phase 2 work starts here.**
 - [ ] Never connect a CDI output or ignition coil to J7 (safety.md).
 
 ## Stage 5: 12 V input and ARM stage (current-limited supply needed)
