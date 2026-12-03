@@ -124,3 +124,15 @@ Firmware with the MCP23017 driver and `ResistanceMeter.self_test()` (host tests:
 - Overall `ok: True`. Both photo-relays, the expander lines EXP2.A6 / A7 and the reference resistors work. The relays opened again afterwards.
 
 **Stage 3 passed** except the extra known values (47 Ω, 1 kΩ, 10 kΩ), still to do on the bench.
+
+## Stage 4: CH-PU self-test (2026-12-03)
+
+CH-PU firmware (`mcp4822.py`, `pumath.py`, `pickup.py`), `tools/bringup/pu_check.py`, J7 open, JC2 empty.
+- First run: V_BIAS 1.656 V; ±100 V step 0.0249 V (+6.4 %); ±5 V step 0.078 V (expected 0.553); ±20 V step 3.3 V (expected 0.125).
+- Fault 1: **R410 was a 10 kΩ** (the range-5 leg measured about 10 kΩ), replaced with the 84.5 kΩ SPR-0805. ±5 V then read 0.5557 V (+0.54 %).
+- Fault 2: ±20 V showed the full 3.3 V swing = open bottom leg. With the range held on (`pu_hold.py`): U402 pin 5 = 3.3 V, pins 3 and 4 = 1.65 V (switch closes). R411 read 16.5 kΩ across its pads, but a **cold joint** at its node end was the cause. After reflowing R411: ±20 V step 0.1265 V (+1.4 %).
+- Final run: `ok: True`, v_bias 1.6556 V. Steps: ±100 V 0.0249 V (+6.5 %), ±5 V 0.5558 V (+0.55 %), ±20 V 0.1265 V (+1.4 %). Comparators toggle on ±5 V and ±20 V (both polarities). The comparator outputs are active-high (pos high above VTHP, neg high below VTHN).
+- ±100 V: the step is 25 mV, the same size as buffer offsets and comparator hysteresis, so the comparators are shown but not judged (idle state was pos = 1). The comparator thresholds on that range are therefore only meaningful at real signal levels.
+- Gain corrections are stored per range; the ±100 V step is high because of the 4066 on-resistance, which the correction absorbs.
+
+**Stage 4 self-test passed** (2026-12-03). Not yet done: the flick test with the golden pickup on J7, loads PR1/PR2 (P6), JC2 clamp module.

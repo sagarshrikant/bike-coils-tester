@@ -85,10 +85,10 @@ the BAT54S clamp module, J6.
 Fit: U401 (MCP6472: V_BIAS buffer + signal buffer), U402 (74HC4066), U403 (MCP6542), U404 (MCP4822), the divider 2 × 100 kΩ and the
 range resistors, R_INJ, D401 (120 V TVS), PR1/PR2 with the load resistors, JC2 with its clamp module, J7. D402/D403 (peak hold) stay **DNP**.
 
-- [ ] V_BIAS at U401 pin 1: 1.65 V ± 0.05 V. With J7 open, PU_SIG (GP26) reads about mid-scale.
+- [x] V_BIAS at U401 pin 1: 1.65 V ± 0.05 V. With J7 open, PU_SIG (GP26) reads about mid-scale.
 - [ ] After reset, the ±100 V range is selected (PU_RANGE100 high) and both loads are off.
-- [ ] PU_TEST self-test on all three ranges: steps of about 0.56 V / 0.12 V / 0.023 V at the ADC, each within ± 10 %.
-- [ ] MCP4822 thresholds: PU_POS / PU_NEG toggle when the DAC thresholds are set below the self-test step.
+- [x] PU_TEST self-test on all three ranges: steps of about 0.56 V / 0.12 V / 0.023 V at the ADC, each within ± 10 %.
+- [x] MCP4822 thresholds: PU_POS / PU_NEG toggle when the DAC thresholds are set below the self-test step.
 - [ ] Flick test with the golden pickup on J7: waveform, +peak, −peak, polarity order. Loads PR2 (10 kΩ), then PR1 (1 kΩ). **Phase 2 work starts here.**
 - [ ] Never connect a CDI output or ignition coil to J7 (safety.md).
 
