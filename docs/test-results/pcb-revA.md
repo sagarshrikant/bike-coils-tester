@@ -187,3 +187,4 @@ Supply 12.0 V, limit 100 mA, J1 pin 1 = 12V_IN, pin 2 = GND_P (beeps to JP22). J
 - After the rework: U509 pin 3 = pin 2 = 1.00 V, V_AMP+ = 2.98 V; pin 5 = pin 6 = 0 V, V_AMP- = -1.00 V. **J5.1 to J5.3: phase A (enabled, no pulse) 0 V, pulse A +2.98 V, pulse B -0.98 V: PASS.**
 - Still to do in Stage 6: source impedances PR5/PR6/PR7 under load, kill relays PR8/PR9 on J5.2, disabled state with pulse on, V_AMP/V_OUT readbacks on the second ADS1115 (JM2, postponed), short pulse timing on a scope.
 - **Source impedances (tg_imp.py, 1 kohm load across J5, V_AMP+ about 2.98 V):** 100 ohm: 2.45 V, 470 ohm: 1.88 V, 2k2: 0.90 V. Effective series resistance 224 / 596 / 2330 ohm, i.e. the nominal value plus about 125 to 130 ohm (mux + photo-relay on-resistance). PASS. Firmware: add about 127 ohm to the nominal source impedance.
+- **Kill relays (tg_kill.py), J5.2 against J5.3:** both off 0 V (floating), KILL_GND (PR8) 0 V, KILL_HI (PR9) 12 V: PASS.
