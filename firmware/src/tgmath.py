@@ -5,7 +5,7 @@ GAIN_POS = 3.0               # V_AMP+ = 3 x DAC_P (TL072 stage A, R513 20k / R51
 GAIN_NEG = 1.0               # V_AMP- = -1 x DAC_N (stage B, R515 = R514)
 V_POS_MAX = 8.0              # mux supply is +9 V: keep the amplitude below it (ch-tg-trigger.md)
 V_NEG_MAX = 3.3              # DAC_N full scale
-MIN_WIDTH_US = 100           # shortest pulse until the edge times are measured on a scope
+MIN_WIDTH_US = 50            # shortest pulse: the edges take 10 to 20 us (scope, 2026-12-05)
 MAX_DUTY = 0.8               # pulse train (positive + gap + negative) at most this part of the period
 RPM_MIN = 1
 RPM_MAX = 20000

@@ -190,3 +190,11 @@ Supply 12.0 V, limit 100 mA, J1 pin 1 = 12V_IN, pin 2 = GND_P (beeps to JP22). J
 - **Kill relays (tg_kill.py), J5.2 against J5.3:** both off 0 V (floating), KILL_GND (PR8) 0 V, KILL_HI (PR9) 12 V: PASS.
 - **Disable (INH):** output disabled with pulse A on: J5.1 floats (about 1 V of leakage with the meter alone, a high-impedance node); with a 1 kohm load across J5 it reads 0 V. The pulse does not reach the output: PASS.
 - **Stage 6 status (2026-12-05):** done except the JM2 / second ADS1115 readbacks (V_AMP+, V_AMP-, V_OUT_M, V_ARM_M; module postponed) and the short-pulse timing on a scope.
+
+## Stage 6: trigger sequencer on the board (2026-12-05)
+
+`tools/bringup/tg_run.py` with `arm.py` / `trigger.py` (arm with weld check, then timed pulses), J5 unloaded, 20 MHz scope on J5.1 (ground clip on J5.3 only).
+- Slow blink (60 RPM, 300 ms positive pulse, 5 V, LED + 1 kohm on J5): the LED flashes once a second. PASS.
+- Biphasic 6000 RPM, 500 us / 200 us gap / 300 us at +3 V / -1 V, 100 ohm source: levels +3 V and -1 V, widths and gap as programmed (the gap was first misread at 100 us/div; at 50 us/div it is 200 us, and a 1000 us gap shows as 1 ms). PASS.
+- **Edge times: rise and fall below 20 us (about 10 us)**, from the scope at 10 us/div. The minimum pulse width in the firmware is now 50 us.
+- Not done: ringing and overshoot with a real CDI input connected, jitter statistics, the other two source impedances on the scope.

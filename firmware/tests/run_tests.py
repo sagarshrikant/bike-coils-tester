@@ -610,7 +610,7 @@ def test_tgmath_profile_checks():
     assert tgmath.period_us(1000) == 60000
     assert tgmath.period_us(1000, 2) == 30000
     assert tgmath.check_profile(6000, 500, 200, 300) == 10000
-    for bad in ((6000, 50, 0, 0), (6000, 0, 0, 0), (6000, 500, -1, 300), (6000, 8000, 0, 1000), (0, 500, 0, 0),
+    for bad in ((6000, 40, 0, 0), (6000, 0, 0, 0), (6000, 500, -1, 300), (6000, 8000, 0, 1000), (0, 500, 0, 0),
                 (30000, 500, 0, 0)):
         try:
             tgmath.check_profile(*bad)

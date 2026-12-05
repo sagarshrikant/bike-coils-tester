@@ -205,6 +205,6 @@ The user wants, in this order:
   asyncio sleeps to within about 2 ms of the event, then a busy-wait, so the jitter is a few tens of microseconds, but the cooperative loop is blocked for a pulse
   length. A PIO program can replace this later if the jitter is measured to matter (needs a scope).
 - **Safety:** the output can only be enabled while ARM_SENSE reads live, and a running sequence stops at once (lines low) when the rail drops. `safe()` puts both DACs at 0 V, disables the mux, releases the impedance relays.
-- **Limits:** V_AMP+ at most 8 V (mux +9 V supply), V_AMP- at most 3.3 V, pulses at least 100 us (until the edge times are measured), pulse train at most 80 % of the period, 1 to 20000 RPM.
+- **Limits:** V_AMP+ at most 8 V (mux +9 V supply), V_AMP- at most 3.3 V, pulses at least 50 us (edges measured at 10 to 20 us on the scope), pulse train at most 80 % of the period, 1 to 20000 RPM.
 - **Source impedance:** the nominal value plus 127 ohm (measured on the board 2026-12-05).
 - Not in this step: HTTP API route, app screen (separate change, API and app together as CLAUDE.md requires).
