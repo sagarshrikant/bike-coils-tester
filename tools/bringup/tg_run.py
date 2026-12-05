@@ -13,11 +13,11 @@ from hw_pins import (ARM_PWR_EN, ARM_RLY_EN, ARM_SENSE, EXP1_ADDR, EXP2_ADDR, EX
 from mcp23017 import MCP23017
 from trigger import TriggerGenerator
 
-SECONDS = 8
+SECONDS = 30
 # (label, rpm, pos_us, gap_us, neg_us, v_pos, v_neg, source)
 PROFILES = [
-    ("slow blink", 60, 300000, 0, 0, 5.0, 0.0, "100"),
-    ("biphasic, scope", 6000, 500, 200, 300, 3.0, 1.0, "100"),
+    # ("slow blink", 60, 300000, 0, 0, 5.0, 0.0, "100"),   # LED test, done 2026-12-05
+    ("biphasic, scope", 6000, 500, 1000, 300, 3.0, 1.0, "100"),
 ]
 
 Pin(EXP_RESET, Pin.OUT, value=1)
