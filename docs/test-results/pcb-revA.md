@@ -161,3 +161,16 @@ Supply 12.0 V, limit 100 mA, J1 pin 1 = 12V_IN, pin 2 = GND_P (beeps to JP22). J
 - Q1 diode test (corrected): input side (middle pin) to 12V_RAW 0.559 V, other way OL. Gate (square pad) beeps to R101, source to U501 pin 3. (My first Step 96 instruction had the probes the wrong way round.)
 - **Reverse test with the four J21/J22 wires IN: supply collapsed to 1.32 V at the 100 mA limit.** With the wires OUT: 0 mA, no voltage drop. So Q1 blocks, but a reverse path exists while the arm chain is closed (relay coil/Q3 body diode path suspected, not traced). **Open item (Rev A finding):** with the real SW1/E-STOP closed, a reversed supply may draw current. Only ever connect the supply the right way round. To be analysed before real battery use.
 - Correct polarity, wires OUT: 12V_RAW 12 V, 5V_RAW 5 V, 3V3_P 3.3 V, 12V_MID and 12V_ARMED 0 V, LED101 on, LED102 off, supply current a few tens of mA: **pass**.
+
+## Stage 5: arm stage (2026-12-05)
+
+`tools/bringup/arm_check.py` (modes idle / relay / mid / full), wires in J21/J22, U101 to U104 fitted, U503, U505, U504 (ICL7660) fitted, JP1 without jumper, U511 to U513 and PR5 to PR9 not fitted, Pico on USB.
+- Idle: 12V_MID and 12V_ARMED 0 V, Q2 gate 12 V (Q2 off). Reverse polarity with the wires out: 0 mA (Q1 blocks).
+- **Fault found and fixed: U503 (78L05) had a bad solder joint** (+5V_P read 0.4 V, then 5 V after resoldering). It was not damaged by the earlier tests.
+- Relay only (K1 closed, Q2 off): 12V_MID and 12V_ARMED 0 V, green LED on, 43 mA (meter, 200 mA range).
+- PWR_EN only (Q2 on, K1 open): 14 mA. So Q2 and the 12V_MID side are fine.
+- Armed (full): 12V_MID, 12V_ARMED 12 V, +5V_P 5 V, +9V_P 9 V, MID_SENSE and ARM_SENSE both LIVE, LED102 on; disarm gives both dead. -5V_P at U504 pin 5: -4.26 V. **Supply current 137 mA (DMM and supply display agree).**
+- **Open item:** the armed rail draws about 90 mA more than estimated (about 25 to 30 mA expected). Nothing gets hot (U503, U505, U509, U510, Q2, K1, F2, F3, D101 touched). Not the resistors (R105 3.3k, R106 3.3k, R107 4.7k, R109 2.2k, R110/R112 330 all measured), not the DACs (set to 0 V: no change), not U504 (adds about 9 mA), not a shorted rail (unpowered 12V_ARMED to GND_P reads 4 kΩ). The current starts at 143 mA and creeps down to 136 mA over 20 s. To revisit with the Stage 6 data (JP1 jumper, U510 supplied).
+- The supply's own display reads 0 mA below about 10 mA and agrees with the DMM at 130 mA. Use the DMM mA range for small currents.
+- R106 and R108/R109 values were confirmed (R106 first looked like 2.2 kΩ because the wrong pad was probed).
+- Still to do in Stage 5: fault drops (E-STOP wire, SW301, USB unplug), weld check, isolation with 12 V on, then the current limit raised to 1 A.
