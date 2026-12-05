@@ -49,3 +49,16 @@ PU_LOADS = {
 PU_TEST = ("EXP1", "A", 5)              # PU_TEST: self-test drive through R_INJ 220 kohm (hi-Z when idle)
 
 STATUS_LED = "LED"      # Pico W on-board LED (driven by the CYW43 chip)
+
+# --- CH-TG trigger generator (power side, behind the arm stage; docs/pin-budget.md) ---
+TG_PULSE_A = 6               # GP6: positive pulse (PC817 U511 -> 4052 select), mux X2 = V_AMP+
+TG_PULSE_B = 7               # GP7: negative pulse (PC817 U512), mux X1 = V_AMP-
+TG_EN = ("EXP1", "B", 7)     # mux INH released (output enabled). Off = disabled
+TG_IMP = {"100": ("EXP1", "B", 4), "470": ("EXP1", "B", 5), "2k2": ("EXP1", "B", 6)}   # PR5/PR6/PR7, select one
+TG_KILL_GND = ("EXP2", "B", 0)   # PR8: SHUT DOWN to GND_P
+TG_KILL_HI = ("EXP2", "B", 1)    # PR9: SHUT DOWN to 12V_ARMED
+TG_DAC_P_ADDR = 0x60         # U507 MCP4725: DAC_P, V_AMP+ = 3 x DAC_P
+TG_DAC_N_ADDR = 0x61         # U508 MCP4725: DAC_N, V_AMP- = -1 x DAC_N
+TG_DAC_VDD = 3.3             # DAC reference (3V3_P)
+TG_ARM_PWR_EN = 22           # GP22, U101 -> Q2
+TG_ARM_RLY_EN = 0            # GP0, U102 -> K1
