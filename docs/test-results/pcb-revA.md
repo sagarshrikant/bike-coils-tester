@@ -154,3 +154,10 @@ First attempt (before the fix): peaks read −1.40 / −1.67 V because the conve
 - PR1 on: about 1 kΩ (R_L1): correct.
 - PR2 on: 69 kΩ on the wrong range, then 16.2 to 16.6 kΩ on the 200k range, against about 9.5 kΩ expected. R405 itself measures 10 kΩ out of circuit, so the part is right. The reading is high because the board is powered: the V_BIAS source (1.65 V) behind the 203 kΩ divider pushes current against the meter's test current. Not a fault; PR2 does close and puts a load across J7.
 - A quantitative check of both loads should be done with the firmware and a known excitation (rig). Open item for P6.
+
+## Stage 5: 12 V input (2026-12-05)
+
+Supply 12.0 V, limit 100 mA, J1 pin 1 = 12V_IN, pin 2 = GND_P (beeps to JP22). J21/J22 wires first IN, then OUT for the power-up. Q1, U501 to U503, F1 fitted.
+- Q1 diode test (corrected): input side (middle pin) to 12V_RAW 0.559 V, other way OL. Gate (square pad) beeps to R101, source to U501 pin 3. (My first Step 96 instruction had the probes the wrong way round.)
+- **Reverse test with the four J21/J22 wires IN: supply collapsed to 1.32 V at the 100 mA limit.** With the wires OUT: 0 mA, no voltage drop. So Q1 blocks, but a reverse path exists while the arm chain is closed (relay coil/Q3 body diode path suspected, not traced). **Open item (Rev A finding):** with the real SW1/E-STOP closed, a reversed supply may draw current. Only ever connect the supply the right way round. To be analysed before real battery use.
+- Correct polarity, wires OUT: 12V_RAW 12 V, 5V_RAW 5 V, 3V3_P 3.3 V, 12V_MID and 12V_ARMED 0 V, LED101 on, LED102 off, supply current a few tens of mA: **pass**.
