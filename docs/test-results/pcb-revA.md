@@ -174,3 +174,4 @@ Supply 12.0 V, limit 100 mA, J1 pin 1 = 12V_IN, pin 2 = GND_P (beeps to JP22). J
 - The supply's own display reads 0 mA below about 10 mA and agrees with the DMM at 130 mA. Use the DMM mA range for small currents.
 - R106 and R108/R109 values were confirmed (R106 first looked like 2.2 kΩ because the wrong pad was probed).
 - Still to do in Stage 5: fault drops (E-STOP wire, SW301, USB unplug), weld check, isolation with 12 V on, then the current limit raised to 1 A.
+- **Fault drops while armed (all pass):** pulling the J21 E-STOP wire (3-4), pulling the J22 E-STOP wire (3-4), pressing SW301 and unplugging USB each dropped 12V_ARMED to 0 V.

@@ -15,8 +15,9 @@ HOLD_S = 40
 # MODE "idle": both outputs low, just hold (measure Q2 and K1 at rest)
 # MODE "relay": only RLY_EN high (K1 closed, Q2 off), hold
 # MODE "mid": only PWR_EN high (Q2 on, K1 open): powers 12V_MID only, ARMED stays dead
+# MODE "weld": weld check: K1 open, Q2 on for 50 ms, then read MID_SENSE (must go live) and ARM_SENSE (must stay dead)
 # MODE "full": the whole arm / disarm sequence
-MODE = "full"
+MODE = "weld"
 
 pwr = Pin(PWR_EN, Pin.OUT, value=0)
 rly = Pin(RLY_EN, Pin.OUT, value=0)
@@ -48,6 +49,14 @@ try:
     if MODE == "idle":
         print("IDLE: both outputs low. Measure for", HOLD_S, "s")
         time.sleep(HOLD_S)
+    elif MODE == "weld":
+        pwr.value(1)
+        time.sleep_ms(50)
+        mid = exp2.read("A", 5)
+        armed = arm.value()
+        pwr.value(0)
+        print("WELD CHECK (K1 open, Q2 on 50 ms): MID_SENSE", "LIVE" if mid == 0 else "dead", "(must be LIVE) | ARM_SENSE", "LIVE" if armed == 0 else "dead", "(must be dead)")
+        print("PASS" if (mid == 0 and armed == 1) else "FAIL: K1 may be welded or Q2/U103/U104 faulty")
     elif MODE == "mid":
         pwr.value(1)
         time.sleep(1)
