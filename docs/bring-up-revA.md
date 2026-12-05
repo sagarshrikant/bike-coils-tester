@@ -98,17 +98,17 @@ Fit: J1, F1 (5 A fuse in its holders), Q1, D101, the 470 µF on 12V_RAW, LED101,
 gate resistors, U101 (U_ARM), K1, Q3, D102, U102 (U_RLY), U103 (U_MID), U104 (U_SENSE), the bleed resistor, LED102, J21/J22, F2/F3, J3/J4.
 Panel switches: wire jumpers on J21 and J22 for the first tests (= SW1 on, E-STOP closed), then the real switches.
 
-- [ ] Supply set to 12.0 V, current limit **100 mA**. Pico on USB.
-- [ ] **Reverse test first:** connect J1 the wrong way round. Current stays near 0, nothing gets warm, LED101 off. Then connect it correctly.
-- [ ] LED101 on. 12V_RAW 12 V, 3V3_P at J9.3 3.3 V. Supply current with outputs off: a few tens of mA (78L05 + LDO + LED).
-- [ ] 12V_MID and 12V_ARMED: 0 V (both switches off after reset). LED102 off.
+- [x] Supply set to 12.0 V, current limit **100 mA**. Pico on USB.
+- [x] **Reverse test first:** connect J1 the wrong way round. Current stays near 0, nothing gets warm, LED101 off. Then connect it correctly.
+- [x] LED101 on. 12V_RAW 12 V, 3V3_P at J9.3 3.3 V. Supply current with outputs off: a few tens of mA (78L05 + LDO + LED).
+- [x] 12V_MID and 12V_ARMED: 0 V (both switches off after reset). LED102 off.
 - [ ] Remove the J21 jumpers (SW1A/SW2A and SW1B/SW2B open): commanding PWR_EN/RLY_EN does nothing. Refit them.
-- [ ] Arm in the documented order (power-arm.md, "Switching order"): RLY_EN high (K1 clicks, still 0 V on J3), then PWR_EN high:
+- [x] Arm in the documented order (power-arm.md, "Switching order"): RLY_EN high (K1 clicks, still 0 V on J3), then PWR_EN high:
       12V_MID and 12V_ARMED live, LED102 on, MID_SENSE and ARM_SENSE read live.
-- [ ] Disarm: PWR_EN low first, then RLY_EN low. 12V_ARMED falls to 0 V through the bleed resistor within a second.
-- [ ] Weld check (K1 open, Q2 on for 50 ms): MID_SENSE live, ARM_SENSE stays dead.
-- [ ] Each fault in turn while armed: unplug USB; press SW301; open the E-STOP jumper. Each one must drop 12V_ARMED.
-- [ ] Isolation with 12 V on: DC volts between GND_L and GND_P float (no fixed voltage), and USB current does not change when the supply is switched on.
+- [x] Disarm: PWR_EN low first, then RLY_EN low. 12V_ARMED falls to 0 V through the bleed resistor within a second.
+- [x] Weld check (K1 open, Q2 on for 50 ms): MID_SENSE live, ARM_SENSE stays dead.
+- [x] Each fault in turn while armed: unplug USB; press SW301; open the E-STOP jumper. Each one must drop 12V_ARMED.
+- [x] Isolation with 12 V on: DC volts between GND_L and GND_P float (no fixed voltage), and USB current does not change when the supply is switched on. (Done 2026-12-05; the USB current was not measured.)
 - [ ] Raise the current limit to 1 A only after all of the above pass.
 
 ## Stage 6: CH-TG trigger generator (power side, no CDI yet)

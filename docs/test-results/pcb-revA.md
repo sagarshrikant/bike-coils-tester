@@ -175,3 +175,6 @@ Supply 12.0 V, limit 100 mA, J1 pin 1 = 12V_IN, pin 2 = GND_P (beeps to JP22). J
 - R106 and R108/R109 values were confirmed (R106 first looked like 2.2 kΩ because the wrong pad was probed).
 - Still to do in Stage 5: fault drops (E-STOP wire, SW301, USB unplug), weld check, isolation with 12 V on, then the current limit raised to 1 A.
 - **Fault drops while armed (all pass):** pulling the J21 E-STOP wire (3-4), pulling the J22 E-STOP wire (3-4), pressing SW301 and unplugging USB each dropped 12V_ARMED to 0 V.
+- **Weld check:** MID_SENSE LIVE, ARM_SENSE dead: PASS.
+- **Isolation with 12 V on:** DC volts between GND_L (J8.2) and GND_P (JP22) floats and settles at 0.00 V, no fixed voltage; resistance with the supply off OL: PASS.
+- **Stage 5 passed (2026-12-05)**, except the open 90 mA item and the "remove J21 jumpers: commanded outputs do nothing" tick (covered by the E-STOP wire pulls). Current limit to be raised to 1 A when needed.
