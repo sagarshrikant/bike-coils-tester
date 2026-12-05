@@ -17,7 +17,7 @@ SECONDS = 30
 # (label, rpm, pos_us, gap_us, neg_us, v_pos, v_neg, source)
 PROFILES = [
     # ("slow blink", 60, 300000, 0, 0, 5.0, 0.0, "100"),   # LED test, done 2026-12-05
-    ("biphasic, scope", 6000, 500, 1000, 300, 3.0, 1.0, "100"),
+    ("biphasic, scope", 6000, 500, 200, 300, 3.0, 1.0, "100"),
 ]
 
 Pin(EXP_RESET, Pin.OUT, value=1)
