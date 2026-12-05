@@ -178,3 +178,11 @@ Supply 12.0 V, limit 100 mA, J1 pin 1 = 12V_IN, pin 2 = GND_P (beeps to JP22). J
 - **Weld check:** MID_SENSE LIVE, ARM_SENSE dead: PASS.
 - **Isolation with 12 V on:** DC volts between GND_L (J8.2) and GND_P (JP22) floats and settles at 0.00 V, no fixed voltage; resistance with the supply off OL: PASS.
 - **Stage 5 passed (2026-12-05)**, except the open 90 mA item and the "remove J21 jumpers: commanded outputs do nothing" tick (covered by the E-STOP wire pulls). Current limit to be raised to 1 A when needed.
+
+## Stage 6: CH-TG first output test (2026-12-05)
+
+`tools/bringup/tg_check.py` (arms the board, DACs 1.0 V / 1.0 V, 100 ohm source impedance, J5 not connected), JP1 jumper on 2-3, U504 (ICL7660), U511 to U513 and PR5 to PR9 fitted. JM2 / second ADS1115 not fitted yet (postponed).
+- **The 90 mA armed-rail excess was the 4052 with its supply pin floating** (MUX_VDD unconnected without the JP1 jumper): with the jumper on, the armed current fell from 137 mA to 73 mA. Document: fit the JP1 jumper before arming.
+- First run: J5.1 stuck at 1.09 V in every phase. **Two bad solder joints found and reworked: some U510 (4052) legs and U509 (TL072) pin 4 (V-).** With pin 4 open both amplifier outputs sat at the positive rail (9.7 V). Lesson: after the first soldering of fine-pitch ICs, check every leg, not only pin 1.
+- After the rework: U509 pin 3 = pin 2 = 1.00 V, V_AMP+ = 2.98 V; pin 5 = pin 6 = 0 V, V_AMP- = -1.00 V. **J5.1 to J5.3: phase A (enabled, no pulse) 0 V, pulse A +2.98 V, pulse B -0.98 V: PASS.**
+- Still to do in Stage 6: source impedances PR5/PR6/PR7 under load, kill relays PR8/PR9 on J5.2, disabled state with pulse on, V_AMP/V_OUT readbacks on the second ADS1115 (JM2, postponed), short pulse timing on a scope.

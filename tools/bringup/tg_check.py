@@ -12,7 +12,7 @@ from mcp23017 import MCP23017
 V_AMP_POS = 3.0     # volts at OUT for pulse A (DAC_P = V_AMP+ / 3)
 V_AMP_NEG = -1.0    # volts at OUT for pulse B (DAC_N = -V_AMP-)
 IMPEDANCE = "100"   # source impedance, ohms (100, 470 or 2k2)
-HOLD_S = 12
+HOLD_S = 60
 
 pwr = Pin(TG_ARM_PWR_EN, Pin.OUT, value=0)
 rly = Pin(TG_ARM_RLY_EN, Pin.OUT, value=0)
