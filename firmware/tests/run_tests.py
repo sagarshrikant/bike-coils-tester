@@ -875,21 +875,21 @@ def test_trigger_refuses_when_disabled_or_unarmed():
     assert not tg.enabled and tg.source is None
 
 
-import pstats  # noqa: E402
+import flexstats  # noqa: E402
 
 
-def test_pstats_flex_summary():
+def test_flexstats_flex_summary():
     steady = [("ok", 500.0 + 0.3 * (i % 3)) for i in range(40)]
-    r = pstats.flex_summary(steady)
+    r = flexstats.flex_summary(steady)
     assert r["verdict"] == "pass" and r["events"] == 0 and r["count"] == 40 and r["spread_pct"] < 0.2, r
     spike = steady[:20] + [("ok", 520.0)] + steady[21:]                      # a 4 % excursion
-    r = pstats.flex_summary(spike)
+    r = flexstats.flex_summary(spike)
     assert r["verdict"] == "fail" and r["spread_pct"] > 3.5 and r["max_jump_pct"] > 3.5, r
     dropout = steady[:10] + [("open", None)] + steady[11:]                   # an intermittent open
-    r = pstats.flex_summary(dropout)
+    r = flexstats.flex_summary(dropout)
     assert r["verdict"] == "fail" and r["events"] == 1 and r["ok"] == 39, r
-    assert pstats.flex_summary([])["verdict"] == "no data"
-    assert pstats.flex_summary([("open", None)] * 3)["verdict"] == "fail"
+    assert flexstats.flex_summary([])["verdict"] == "no data"
+    assert flexstats.flex_summary([("open", None)] * 3)["verdict"] == "fail"
 
 
 def main():

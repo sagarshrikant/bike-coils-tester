@@ -8,7 +8,7 @@ from machine import I2C, Pin
 
 from ads1115 import ADS1115
 from hw_pins import ADS_R2_ADDR, EXP_RESET, I2C_ID, I2C_SCL, I2C_SDA
-from pstats import flex_summary
+from flexstats import flex_summary
 from resistance import ResistanceMeter
 
 DURATION_S = 40
