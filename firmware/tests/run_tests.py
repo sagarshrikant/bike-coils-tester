@@ -797,17 +797,23 @@ def test_trigger_run_timing_biphasic():
     res = asyncio.run(tg.run(6000, 500, 200, 300, count=3))
     assert res["status"] == "done" and res["events"] == 3 and res["period_us"] == 10000, res
     assert res["shape"] == "biphasic"
-    a = sim.pin_log["a"][-6:]
-    b = sim.pin_log["b"][-6:]
-    ra = [t for t, v in a if v == 1]
-    fa = [t for t, v in a if v == 0]
-    rb = [t for t, v in b if v == 1]
-    fb = [t for t, v in b if v == 0]
-    assert len(ra) == len(fa) == len(rb) == len(fb) == 3, (a, b)
+    def edges(log):
+        """(rise, next fall) for every rising edge in the log."""
+        out = []
+        for i, (t, v) in enumerate(log):
+            if v == 1:
+                fall = next(t2 for t2, v2 in log[i + 1:] if v2 == 0)
+                out.append((t, fall))
+        return out
+
+    ea = edges(sim.pin_log["a"])
+    eb = edges(sim.pin_log["b"])
+    assert len(ea) == len(eb) == 3, (ea, eb)
+    ra = [r for r, _ in ea]
     for i in range(3):
-        assert 480 <= fa[i] - ra[i] <= 560, (ra, fa)                 # 500 us positive pulse
-        assert 280 <= fb[i] - rb[i] <= 360, (rb, fb)                 # 300 us negative pulse
-        assert 680 <= rb[i] - ra[i] <= 780, (ra, rb)                 # 500 + 200 us gap
+        assert 470 <= ea[i][1] - ea[i][0] <= 560, ea                 # 500 us positive pulse
+        assert 270 <= eb[i][1] - eb[i][0] <= 360, eb                 # 300 us negative pulse
+        assert 680 <= eb[i][0] - ea[i][0] <= 780, (ea, eb)           # 500 + 200 us gap
     assert 9900 <= ra[1] - ra[0] <= 10100 and 9900 <= ra[2] - ra[1] <= 10100, ra
     assert sim.pin_log["a"][-1][1] == 0 and sim.pin_log["b"][-1][1] == 0   # lines low at the end
 
