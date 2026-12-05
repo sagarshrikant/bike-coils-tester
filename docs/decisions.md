@@ -196,3 +196,15 @@ The user wants, in this order:
 2. **P3 insulation** only if it needs no PCB change. It does not: the lines (INS_EN, ADS1 AIN3, 3V3A, AGND) are on J10 (D24), so P3 is a small plug-in module (a 50 V boost module, a 1 MΩ sense resistor, read by the ADS1115) that still has to be bought and designed. It goes after the items above and after the trip.
 3. **CDI: trigger output only.** CH-TG drives the golden CDI and the golden ignition coil. No measurement or test of the CDI or the coil themselves yet. Needs bring-up stages 5 and 6 (12 V, ARM, CH-TG) and a trigger sequencer; the firing itself (stage 7) needs the ignition coil and a spark gap as the load (in India). A CDI is never fired without a load.
 4. **Later:** CDI testing (DC first, then AC), which needs the CH-HV module. **Last:** ignition coil and spark gap testing (DRV, CH-SP).
+
+## D30: CH-TG trigger sequencer (2026-12-05)
+
+**Decision:** the trigger generator is driven by `firmware/src/trigger.py` (amplitudes, source impedance, enable, timed pulses), on top of `firmware/src/arm.py`
+(arm and disarm in the documented order, weld check). Pure math is in `tgmath.py` (DAC codes, limits, profile checks).
+- **Timing:** one event per period (RPM, optionally several per revolution): positive pulse A, gap, negative pulse B (either may be left out). Software timing:
+  asyncio sleeps to within about 2 ms of the event, then a busy-wait, so the jitter is a few tens of microseconds, but the cooperative loop is blocked for a pulse
+  length. A PIO program can replace this later if the jitter is measured to matter (needs a scope).
+- **Safety:** the output can only be enabled while ARM_SENSE reads live, and a running sequence stops at once (lines low) when the rail drops. `safe()` puts both DACs at 0 V, disables the mux, releases the impedance relays.
+- **Limits:** V_AMP+ at most 8 V (mux +9 V supply), V_AMP- at most 3.3 V, pulses at least 100 us (until the edge times are measured), pulse train at most 80 % of the period, 1 to 20000 RPM.
+- **Source impedance:** the nominal value plus 127 ohm (measured on the board 2026-12-05).
+- Not in this step: HTTP API route, app screen (separate change, API and app together as CLAUDE.md requires).

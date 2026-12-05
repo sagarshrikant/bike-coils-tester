@@ -60,5 +60,13 @@ TG_KILL_HI = ("EXP2", "B", 1)    # PR9: SHUT DOWN to 12V_ARMED
 TG_DAC_P_ADDR = 0x60         # U507 MCP4725: DAC_P, V_AMP+ = 3 x DAC_P
 TG_DAC_N_ADDR = 0x61         # U508 MCP4725: DAC_N, V_AMP- = -1 x DAC_N
 TG_DAC_VDD = 3.3             # DAC reference (3V3_P)
-TG_ARM_PWR_EN = 22           # GP22, U101 -> Q2
-TG_ARM_RLY_EN = 0            # GP0, U102 -> K1
+TG_IMP_OHMS = {"100": 100.0, "470": 470.0, "2k2": 2200.0}   # nominal; the mux and photo-relay add about 127 ohm (measured)
+TG_SRC_EXTRA_OHMS = 127.0
+
+# --- arm stage (docs/power-arm.md) ---
+ARM_PWR_EN = 22              # GP22: PWR_EN, U101 -> Q2 (12V_MID)
+ARM_RLY_EN = 0               # GP0: RLY_EN, U102 -> K1 coil
+ARM_SENSE = 13               # GP13: U104, low = 12V_ARMED live
+MID_SENSE = ("EXP2", "A", 5)  # U103 via EXP2.A5, low = 12V_MID live (needs R114)
+TG_ARM_PWR_EN = ARM_PWR_EN   # old names, still used by the first bring-up scripts
+TG_ARM_RLY_EN = ARM_RLY_EN

@@ -581,6 +581,294 @@ def test_pickup_capture_pulse():
     assert r["status"] == "no_signal", r
 
 
+# ---------------------------------------------------------------- CH-TG trigger generator and arm stage
+import arm  # noqa: E402
+import tgmath  # noqa: E402
+import trigger  # noqa: E402
+from hw_pins import TG_DAC_N_ADDR, TG_DAC_P_ADDR, TG_EN, TG_IMP  # noqa: E402
+
+arm._sleep_ms = lambda ms: None
+
+
+def test_tgmath_codes_and_limits():
+    assert tgmath.dac_code(0.0) == 0
+    assert tgmath.dac_code(1.0) == 1241
+    assert tgmath.amplitude_codes(3.0, 1.0) == (1241, 1241)       # V_AMP+ = 3 x DAC_P, V_AMP- = -DAC_N
+    cp, cn = tgmath.amplitude_codes(8.0, 3.3)
+    assert cp == 3310 and cn == 4095, (cp, cn)
+    for bad in ((8.1, 0), (-0.1, 0), (0, 3.4), (0, -1)):
+        try:
+            tgmath.amplitude_codes(*bad)
+        except ValueError:
+            continue
+        raise AssertionError(bad)
+    assert abs(tgmath.source_ohms("100") - 227.0) < 1e-6
+    assert abs(tgmath.source_ohms("2k2") - 2327.0) < 1e-6
+
+
+def test_tgmath_profile_checks():
+    assert tgmath.period_us(1000) == 60000
+    assert tgmath.period_us(1000, 2) == 30000
+    assert tgmath.check_profile(6000, 500, 200, 300) == 10000
+    for bad in ((6000, 50, 0, 0), (6000, 0, 0, 0), (6000, 500, -1, 300), (6000, 8000, 0, 1000), (0, 500, 0, 0),
+                (30000, 500, 0, 0)):
+        try:
+            tgmath.check_profile(*bad)
+        except ValueError:
+            continue
+        raise AssertionError(bad)
+    assert tgmath.shape(500, 300) == "biphasic" and tgmath.shape(500, 0) == "positive"
+    assert tgmath.shape(0, 300) == "negative"
+
+
+class ArmSim:
+    """12V_MID follows PWR_EN, 12V_ARMED needs K1 (RLY_EN) and Q2. welded: K1 stuck closed."""
+    def __init__(self, welded=False, dead_mid=False):
+        self.pwr_v = 0
+        self.rly_v = 0
+        self.welded = welded
+        self.dead_mid = dead_mid
+        self.log = []
+        sim = self
+
+        class Out:
+            def __init__(self, name):
+                self.name = name
+
+            def value(self, v):
+                if self.name == "pwr":
+                    sim.pwr_v = v
+                else:
+                    sim.rly_v = v
+                sim.log.append((self.name, v))
+
+        class Sense:
+            def value(self):
+                live = sim.pwr_v and (sim.rly_v or sim.welded)
+                return 0 if live else 1
+
+        self.pwr = Out("pwr")
+        self.rly = Out("rly")
+        self.sense_pin = Sense()
+
+    def mid_read(self):
+        return 0 if (self.pwr_v and not self.dead_mid) else 1
+
+
+def make_arm(**kw):
+    sim = ArmSim(**kw)
+    return sim, arm.Arm(sim.pwr, sim.rly, sim.sense_pin, sim.mid_read)
+
+
+def test_arm_sequence_order_and_disarm():
+    sim, a = make_arm()
+    s = a.arm()
+    assert s["mid_live"] and s["armed_live"] and a.is_armed()
+    arm_part = sim.log[sim.log.index(("rly", 1)):]
+    assert arm_part[:2] == [("rly", 1), ("pwr", 1)], sim.log           # K1 first, then Q2
+    s = a.disarm()
+    assert not s["mid_live"] and not s["armed_live"]
+    assert sim.log[-2:] == [("pwr", 0), ("rly", 0)], sim.log            # Q2 first, then K1
+
+
+def test_arm_detects_a_welded_relay_and_a_dead_q2():
+    sim, a = make_arm(welded=True)
+    try:
+        a.arm()
+    except arm.ArmError as e:
+        assert "weld" in str(e).lower() or "live" in str(e).lower(), e
+    else:
+        raise AssertionError("welded relay not detected")
+    assert sim.pwr_v == 0 and sim.rly_v == 0
+    sim, a = make_arm(dead_mid=True)
+    try:
+        a.arm()
+    except arm.ArmError as e:
+        assert "MID_SENSE" in str(e), e
+    else:
+        raise AssertionError("dead MID_SENSE not detected")
+    assert sim.pwr_v == 0 and sim.rly_v == 0
+
+
+class TGSim:
+    def __init__(self):
+        self.t = [0]
+        self.i2c_writes = []
+        self.exp_writes = []
+        self.pin_log = {"a": [], "b": []}
+        self.armed = True
+        self.drop_after_rises = None
+        sim = self
+
+        class I2C:
+            def writeto(self, addr, data):
+                sim.i2c_writes.append((addr, bytes(data)))
+
+        class Pin:
+            def __init__(self, name):
+                self.name = name
+
+            def value(self, v):
+                sim.pin_log[self.name].append((sim.t[0], v))
+                if (self.name == "a" and v == 1 and sim.drop_after_rises is not None):
+                    n = sum(1 for _, x in sim.pin_log["a"] if x == 1)
+                    if n >= sim.drop_after_rises:
+                        sim.armed = False
+
+        class Exp:
+            def __init__(self, name):
+                self.name = name
+
+            def write(self, port, bit, value):
+                sim.exp_writes.append((self.name, port, bit, value))
+
+        class FakeArm:
+            def is_armed(self):
+                return sim.armed
+
+        self.i2c = I2C()
+        self.pa = Pin("a")
+        self.pb = Pin("b")
+        self.exps = {"EXP1": Exp("EXP1"), "EXP2": Exp("EXP2")}
+        self.arm = FakeArm()
+
+        def clock():
+            sim.t[0] += 10
+            return sim.t[0]
+
+        async def sleep(ms):
+            sim.t[0] += int(ms) * 1000
+            await asyncio.sleep(0)                # really yield, so stop() from another task can run
+
+        trigger._ticks_us = clock
+        trigger._sleep_ms = sleep
+
+
+def make_tg():
+    sim = TGSim()
+    return sim, trigger.TriggerGenerator(sim.i2c, sim.exps, sim.pa, sim.pb, sim.arm)
+
+
+def test_trigger_starts_safe_and_sets_amplitude():
+    sim, tg = make_tg()
+    assert (TG_DAC_P_ADDR, bytes([0, 0])) in sim.i2c_writes and (TG_DAC_N_ADDR, bytes([0, 0])) in sim.i2c_writes
+    assert ("EXP1", "B", 7, 0) in sim.exp_writes                      # output disabled
+    sim.i2c_writes.clear()
+    tg.set_amplitude(3.0, 1.0)
+    assert sim.i2c_writes == [(TG_DAC_P_ADDR, bytes([0x04, 0xD9])), (TG_DAC_N_ADDR, bytes([0x04, 0xD9]))], sim.i2c_writes
+    try:
+        tg.set_amplitude(9.0, 0)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("amplitude limit")
+
+
+def test_trigger_source_break_before_make_and_enable_rules():
+    sim, tg = make_tg()
+    try:
+        tg.enable()
+    except trigger.TriggerError:
+        pass
+    else:
+        raise AssertionError("enable without a source")
+    tg.set_source("100")
+    sim.exp_writes.clear()
+    tg.set_source("470")
+    on = [w for w in sim.exp_writes if w[3] == 1]
+    assert len(on) == 1 and on[0][:3] == ("EXP1", "B", 5), sim.exp_writes
+    assert sim.exp_writes.index(("EXP1", "B", 4, 0)) < sim.exp_writes.index(on[0])     # old one off first
+    sim.armed = False
+    try:
+        tg.enable()
+    except trigger.TriggerError:
+        pass
+    else:
+        raise AssertionError("enable while not armed")
+    sim.armed = True
+    tg.enable()
+    assert tg.enabled and ("EXP1", "B", 7, 1) in sim.exp_writes
+
+
+def test_trigger_run_timing_biphasic():
+    sim, tg = make_tg()
+    tg.set_source("100")
+    tg.enable()
+    res = asyncio.run(tg.run(6000, 500, 200, 300, count=3))
+    assert res["status"] == "done" and res["events"] == 3 and res["period_us"] == 10000, res
+    assert res["shape"] == "biphasic"
+    a = sim.pin_log["a"][-6:]
+    b = sim.pin_log["b"][-6:]
+    ra = [t for t, v in a if v == 1]
+    fa = [t for t, v in a if v == 0]
+    rb = [t for t, v in b if v == 1]
+    fb = [t for t, v in b if v == 0]
+    assert len(ra) == len(fa) == len(rb) == len(fb) == 3, (a, b)
+    for i in range(3):
+        assert 480 <= fa[i] - ra[i] <= 560, (ra, fa)                 # 500 us positive pulse
+        assert 280 <= fb[i] - rb[i] <= 360, (rb, fb)                 # 300 us negative pulse
+        assert 680 <= rb[i] - ra[i] <= 780, (ra, rb)                 # 500 + 200 us gap
+    assert 9900 <= ra[1] - ra[0] <= 10100 and 9900 <= ra[2] - ra[1] <= 10100, ra
+    assert sim.pin_log["a"][-1][1] == 0 and sim.pin_log["b"][-1][1] == 0   # lines low at the end
+
+
+def test_trigger_run_positive_only_and_negative_only():
+    sim, tg = make_tg()
+    tg.set_source("470")
+    tg.enable()
+    sim.pin_log["a"].clear()
+    sim.pin_log["b"].clear()
+    asyncio.run(tg.run(3000, 400, 0, 0, count=2))
+    assert sum(1 for _, v in sim.pin_log["a"] if v == 1) == 2 and not any(v for _, v in sim.pin_log["b"])
+    sim.pin_log["a"].clear()
+    sim.pin_log["b"].clear()
+    res = asyncio.run(tg.run(3000, 0, 0, 400, count=2))
+    assert res["shape"] == "negative"
+    assert sum(1 for _, v in sim.pin_log["b"] if v == 1) == 2 and not any(v for _, v in sim.pin_log["a"])
+
+
+def test_trigger_stops_when_the_rail_drops():
+    sim, tg = make_tg()
+    tg.set_source("100")
+    tg.enable()
+    sim.drop_after_rises = 2
+    res = asyncio.run(tg.run(6000, 500, 0, 0, count=50))
+    assert res["status"] == "disarmed" and res["events"] == 2, res
+    assert sim.pin_log["a"][-1][1] == 0 and sim.pin_log["b"][-1][1] == 0
+
+
+def test_trigger_run_for_seconds_and_stop():
+    sim, tg = make_tg()
+    tg.set_source("100")
+    tg.enable()
+    res = asyncio.run(tg.run(6000, 300, 0, 0, seconds=0.1))
+    assert res["status"] in ("done", "late") and 8 <= res["events"] <= 11, res          # 0.1 s at 100 events/s
+
+    async def go():
+        task = asyncio.ensure_future(tg.run(600, 300, 0, 0))
+        await asyncio.sleep(0)
+        await trigger._sleep_ms(250)
+        tg.stop()
+        return await task
+
+    res = asyncio.run(go())
+    assert res["status"] == "stopped", res
+
+
+def test_trigger_refuses_when_disabled_or_unarmed():
+    sim, tg = make_tg()
+    try:
+        asyncio.run(tg.run(6000, 500, 0, 0, count=1))
+    except trigger.TriggerError:
+        pass
+    else:
+        raise AssertionError("run while disabled")
+    tg.set_source("100")
+    tg.enable()
+    tg.safe()
+    assert not tg.enabled and tg.source is None
+
+
 def main():
     tests = [(n, f) for n, f in globals().items() if n.startswith("test_") and callable(f)]
     failed = 0
