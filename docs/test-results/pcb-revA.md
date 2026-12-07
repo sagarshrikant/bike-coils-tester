@@ -227,3 +227,13 @@ the earlier readings were good.
 - 10 kΩ: at rest AIN0..2 0.001 / 0.002 / 0.002 V (was 1.59 / 1.69 / 2.11 V). 1k range 10 168 Ω, 10k range 10 179.6 Ω, auto 10 180.5 Ω (10k). The two ranges agree within 0.1 % (was 54 % apart); +1.8 % against the marked value is the resistor's own tolerance.
 - 1 kΩ: at rest 0.000 V. 1k range 995.9 Ω, 10k range 998.6 Ω, auto 995.9 Ω (1k). The ranges agree within 0.3 % (was 2.7 % apart).
 - **Fix confirmed. Stage 3 complete:** 47 Ω, 100 Ω, 1 kΩ, 10 kΩ, 47 kΩ, the golden pickup and the self-test all pass.
+
+## Stage 6: JM2 readbacks (2026-12-07)
+
+Second ADS1115 module fitted in JM2 (0x49, 12 V side). `tools/bringup/tg_readback.py` (divider maths `tgmath.readback`), 12 V at 100 mA limit, JP1 on 2-3, J5 open.
+- I²C scan: 0x20 0x21 0x48 **0x49** 0x60 0x61 (0x49 through the ADuM1250).
+- Disarmed: OUT +1.23 V (J5 open, OUT floats; matches the meter), V_AMP+ +0.03 V, 12V_ARMED +0.04 V. V_AMP- reads +0.21 V: the TL072 has no supply while disarmed, so this value means nothing.
+- Armed, enabled, no pulse: OUT +0.01 V, V_AMP+ +2.99 V, V_AMP- −1.00 V, 12V_ARMED +11.99 V.
+- Pulse A held: OUT **+2.99 V**. Pulse B held: OUT **−0.98 V**. Same as the meter on 2026-12-05 (+2.98 / −0.98 V). Disarm: both sense lines dead. **PASS.**
+- **One-off weld-check failure:** the first `tg_readback.py` run stopped at the weld check (ARM_SENSE live with K1 open). Checked at once: `arm_check.py` "mid" (Q2 on, K1 open, 40 s): 12V_MID 12 V at Q2 pin 2, J3 0 V, LED102 off, K1 silent, ARM_SENSE dead; "weld" mode PASS; the next `tg_readback.py` armed normally. K1 is not welded. Cause not found (a sense glitch during the 50 ms check is the suspect). **Watch item:** if it happens again, scope GP13 (ARM_SENSE) during the weld check.
+- **Stage 6 complete** except the short-pulse checks with a real CDI input (Stage 7).

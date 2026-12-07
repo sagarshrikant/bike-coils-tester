@@ -1,6 +1,6 @@
 # Routing progress (read this first when resuming)
 
-**RESUME HERE (2026-12-07): Rev A bring-up stages 0-6 PASSED (results in docs/test-results/pcb-revA.md); CH-TG trigger sequencer (arm.py, trigger.py, D30) tested on the scope; P2 flex script written (tools/bringup/p2_flex.py, not run yet). Stage 7 (golden DC-CDI fired by CH-TG) WAITS for an ignition coil + spark plug (user has none, 2026-12-07; buy a GY6 scooter coil + plug + cap). P2 flex test PASSED 2026-12-07 (spread 0.30 %, 0 events). Stage 3 COMPLETE 2026-12-07 (RP2350 E9 fix, D31). Still open: JM2 readbacks, reverse-supply path with the arm chain closed.**
+**RESUME HERE (2026-12-07): Rev A bring-up stages 0-6 PASSED (results in docs/test-results/pcb-revA.md); CH-TG trigger sequencer (arm.py, trigger.py, D30) tested on the scope; P2 flex script written (tools/bringup/p2_flex.py, not run yet). Stage 7 (golden DC-CDI fired by CH-TG) WAITS for an ignition coil + spark plug (user has none, 2026-12-07; buy a GY6 scooter coil + plug + cap). P2 flex test PASSED 2026-12-07 (spread 0.30 %, 0 events). Stage 3 COMPLETE 2026-12-07 (RP2350 E9 fix, D31). JM2 readbacks PASSED 2026-12-07 (Stage 6 complete). Still open: reverse-supply path with the arm chain closed; watch item: one-off weld-check failure (ARM_SENSE glitch?).**
 
 Routing rules: F.Cu with the net-class width; long runs may use B.Cu with vias; nothing crosses the slot; vias 0.6 / 0.3 mm.
 default 0.25 mm); the bottom layer (B.Cu) is kept for the ground pours (milestone M2); nothing crosses the slot; vias 0.6 / 0.3 mm.

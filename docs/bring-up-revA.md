@@ -117,12 +117,12 @@ Fit: U506 (ADuM1250), header JM2 + the second ADS1115 module, U507/U508 (MCP4725
 (+9V_P), JP1 with the jumper on **2–3**, U510 (4052), U509 (TL072), U511/U512/U513 (PC817), PR5–PR9 with their resistors,
 D501 (15 V TVS), J5, J9.
 
-- [ ] JM2 module pin order check, as in stage 2: 1 = VDD (3V3_P), 2 = GND (GND_P), 3 = SCL_P, 4 = SDA_P, 5 = ADDR (3V3_P, gives 0x49).
+- [x] JM2 module pin order check, as in stage 2: 1 = VDD (3V3_P), 2 = GND (GND_P), 3 = SCL_P, 4 = SDA_P, 5 = ADDR (3V3_P, gives 0x49).
 - [x] Disarmed (only 3V3_P present): the I²C scan now also shows **0x49, 0x60, 0x61** through the isolator. (0x60 and 0x61 seen on 2026-12-05; 0x49 waits for the second module.)
 - [x] Armed, **J5 not connected:** +9V_P at JP1.3 about 9 V, +5V_P at JP1.1 about 5 V, −5V_P at U504.5 about −4.5 to −5 V. (+5V_P 5 V, +9V_P 9 V, -5V_P -4.26 V; JP1 jumper on 2-3 is needed before arming.)
-- [ ] V_AMP+ and V_AMP− follow the DAC codes (read them back on JM2 AIN1 / AIN2). V_ARM_M (AIN3) matches 12V_ARMED. (Measured at U509 with a meter instead, 2026-12-05: 2.98 V and -1.00 V; JM2 readback postponed.)
+- [x] V_AMP+ and V_AMP− follow the DAC codes (read them back on JM2 AIN1 / AIN2). V_ARM_M (AIN3) matches 12V_ARMED. (Meter 2026-12-05: 2.98 V / -1.00 V; JM2 readback 2026-12-07: +2.99 V / -1.00 V, 12V_ARMED 11.99 V.)
 - [x] OUT idle: 0 V. With the enable off (TG_EN low) the pulse lines change nothing (INH holds the mux open).
-- [ ] Long test pulse (100 ms) into no load: V_OUT_M shows the set amplitude, positive (TG_PULSE_A) and negative (TG_PULSE_B). (Measured with a meter on J5 for the long pulse: +2.98 V and -0.98 V; V_OUT_M readback postponed.)
+- [x] Long test pulse (100 ms) into no load: V_OUT_M shows the set amplitude, positive (TG_PULSE_A) and negative (TG_PULSE_B). (Measured with a meter on J5 for the long pulse: +2.98 V and -0.98 V; V_OUT_M readback 2026-12-07: +2.99 V / -0.98 V.)
 - [x] Source impedances PR5/PR6/PR7 one at a time (exactly one on), and PR8/PR9 on J5.2 (scope or meter).
 - [ ] Short pulse timing on a scope if one is available (edge times about 20–100 µs, to be measured).
 
