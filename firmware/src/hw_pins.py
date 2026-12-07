@@ -62,6 +62,9 @@ TG_DAC_N_ADDR = 0x61         # U508 MCP4725: DAC_N, V_AMP- = -1 x DAC_N
 TG_DAC_VDD = 3.3             # DAC reference (3V3_P)
 TG_IMP_OHMS = {"100": 100.0, "470": 470.0, "2k2": 2200.0}   # nominal; the mux and photo-relay add about 127 ohm (measured)
 TG_SRC_EXTRA_OHMS = 127.0
+ADS_TG_ADDR = 0x49           # ADS1115 on the 12 V side (JM2, ADDR = 3V3_P), reached through the ADuM1250 (needs 3V3_P)
+TG_ADS = {"v_out": 0, "v_amp_pos": 1, "v_amp_neg": 2, "v_armed": 3}   # AIN0..3: V_OUT_M, V_AMPP_M, V_AMPN_M, V_ARM_M
+TG_V3P = 3.3                 # 3V3_P, the top of the V_OUT_M and V_AMPN_M offset dividers
 
 # --- arm stage (docs/power-arm.md) ---
 ARM_PWR_EN = 22              # GP22: PWR_EN, U101 -> Q2 (12V_MID)

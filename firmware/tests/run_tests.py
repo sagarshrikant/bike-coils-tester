@@ -620,6 +620,17 @@ def test_tgmath_codes_and_limits():
     assert abs(tgmath.source_ohms("2k2") - 2327.0) < 1e-6
 
 
+def test_tgmath_readback_dividers():
+    near = lambda a, b: abs(a - b) < 0.01
+    # idle (disarmed, DACs 0): OUT 0 V -> 1.013 V at AIN0, V_AMP- 0 V -> 1.98 V at AIN2
+    r = tgmath.readback(3.3 * (100 * 33 / 133) / (56 + 100 * 33 / 133), 0.0, 1.98, 0.0)
+    assert near(r["v_out"], 0.0) and near(r["v_amp_pos"], 0.0) and near(r["v_amp_neg"], 0.0) and near(r["v_armed"], 0.0), r
+    # forward: OUT +3 V, V_AMP+ 3 V, V_AMP- -1 V, 12V_ARMED 12 V
+    g = 1 / 100 + 1 / 33 + 1 / 56
+    r = tgmath.readback((3.0 / 100 + 3.3 / 56) / g, 3.0 * 30 / 98, (-1.0 / 150 + 3.3 / 100) / (1 / 150 + 1 / 100), 12.0 * 27 / 127)
+    assert near(r["v_out"], 3.0) and near(r["v_amp_pos"], 3.0) and near(r["v_amp_neg"], -1.0) and near(r["v_armed"], 12.0), r
+
+
 def test_tgmath_profile_checks():
     assert tgmath.period_us(1000) == 60000
     assert tgmath.period_us(1000, 2) == 30000
