@@ -237,3 +237,10 @@ Second ADS1115 module fitted in JM2 (0x49, 12 V side). `tools/bringup/tg_readbac
 - Pulse A held: OUT **+2.99 V**. Pulse B held: OUT **−0.98 V**. Same as the meter on 2026-12-05 (+2.98 / −0.98 V). Disarm: both sense lines dead. **PASS.**
 - **One-off weld-check failure:** the first `tg_readback.py` run stopped at the weld check (ARM_SENSE live with K1 open). Checked at once: `arm_check.py` "mid" (Q2 on, K1 open, 40 s): 12V_MID 12 V at Q2 pin 2, J3 0 V, LED102 off, K1 silent, ARM_SENSE dead; "weld" mode PASS; the next `tg_readback.py` armed normally. K1 is not welded. Cause not found (a sense glitch during the 50 ms check is the suspect). **Watch item:** if it happens again, scope GP13 (ARM_SENSE) during the weld check.
 - **Stage 6 complete** except the short-pulse checks with a real CDI input (Stage 7).
+
+## Wi-Fi on the PCB (2026-12-07)
+
+First Wi-Fi use on the PCB (all bring-up so far ran over USB). Firmware 0.2.0 fell back to AP mode (`wifi_config.py` still holds the old STA network), printed `Wi-Fi AP 'CoilTester' up, IP 192.168.4.1`, LED steady (server running), but **the iPhone does not list the CoilTester network**.
+**Design finding (Rev A, Claude's routing miss):** the board has **copper pour under the Pico 2 W antenna** (the end past pins 20/21, board x about 50 to 57.4 mm): GND_L fill covers about 70 % (F.Cu) and 83 % (B.Cu) of that area, and 12 track segments cross it (R2_DRIVE_1K/10K, PU_DAC_CS, EXP_INT, GP16_SPARE, HV_RANGE0/1). The footprint's own antenna keep-out zone sat off the board (stale coordinates) and no replacement rule area was drawn, so the pours filled in. The Pico sits in a socket about 8 mm above the board, which helps, but the range is likely reduced.
+- **Rev B:** a rule area (no copper, no tracks, no vias, both layers) under the antenna end of U1, or the antenna end overhanging the board edge (Raspberry Pi Pico W datasheet layout guidance).
+- To check on Rev A: STA mode next to the router, RSSI (`network.WLAN(network.STA_IF).status('rssi')`); AP visibility with the phone 0.5 m from the board.
