@@ -205,3 +205,21 @@ Supply 12.0 V, limit 100 mA, J1 pin 1 = 12V_IN, pin 2 = GND_P (beeps to JP22). J
 - First attempt: `OSError: [Errno 5] EIO` from the ADS1115 (0x48) on the very first reading, before any flexing (no I²C answer). The second run worked; cause not found (module seating after the trip is the suspect). Watch for it again.
 - Result: baseline 497.63 Ω (1k range), 328 readings, all ok, **0 events**, min 497.56 Ω, max 499.04 Ω, mean 498.19 Ω, **spread 0.30 %**, largest jump between readings 0.03 %. **Verdict: pass** (limit 2 %).
 - 498.2 Ω against 500.1 Ω on 2026-12-02 (-0.4 %): within what the copper's temperature coefficient (about 0.4 % per °C) explains.
+
+## Stage 3: known resistors 47 Ω, 1 kΩ, 10 kΩ on J6 (2026-12-07)
+
+`r2_check.py`, marked values (not measured with a meter):
+
+| DUT | 1k range | 10k range | auto | AIN0..2 at rest |
+|---|---|---|---|---|
+| 47 Ω | 46.99 Ω (−0.02 %) | 49.74 Ω (low resolution, expected) | 46.99 Ω | 0.000 V |
+| 1 kΩ | **1025.94 Ω (+2.6 %)** | 998.77 Ω (−0.12 %) | 1025.95 Ω (1k) | 0.000 V |
+| 10 kΩ | 10163 Ω (+1.6 %) | **15373 Ω (+54 %)** | 15372 Ω (10k) | **1.59 / 1.69 / 2.11 V** |
+
+**Finding:** with the 10 kΩ on J6 the node rests at 1.59 V, and the two "top" inputs sit above it (1.69 V, 2.11 V): the released drive pins
+GP14/GP15 push current through R_REF into the node. This is **RP2350 erratum E9**: a GPIO left as an input with its input buffer enabled
+floats up to about 2.2 V and sources current into a weak load. It explains the numbers: 1 kΩ on the 1k range: GP15 (about 2.1 V) feeds
+about 46 µA through R_REF2 into a node at 1.64 V, on top of 1.6 mA from GP14: +2.9 % expected, +2.6 % read. The 10 kΩ on the 10k range:
+GP14 feeds the node through only 1 kΩ: large error. Low ohms (47 Ω, 100 Ω) and 47 kΩ (node above 2.2 V) were not affected, which is why
+the earlier readings were good.
+**Fix (firmware):** `rp2pad.input_off()` turns the input buffer off on each released drive pin (`ResistanceMeter._release`). Re-test pending.

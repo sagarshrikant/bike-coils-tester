@@ -22,9 +22,17 @@ _sleep_ms = getattr(asyncio, "sleep_ms", None) or (lambda ms: asyncio.sleep(ms /
 
 
 class ResistanceMeter:
-    def __init__(self, ads, pin_cls, cal_path=CAL_FILE, expanders=None):
+    def __init__(self, ads, pin_cls, cal_path=CAL_FILE, expanders=None, input_off="auto"):
         """ads: object with read_volts(channel, full_scale) (ADS1115 driver or a fake).
-        expanders: {"EXP1": MCP23017, "EXP2": MCP23017}, needed only for self_test()."""
+        expanders: {"EXP1": MCP23017, "EXP2": MCP23017}, needed only for self_test().
+        input_off: callable(gpio) that turns a high-Z pin's input buffer off (RP2350 erratum E9: a released drive pin
+        floats to about 2.2 V and pushes current through its R_REF into the node). "auto" uses rp2pad on the Pico."""
+        if input_off == "auto":
+            try:
+                from rp2pad import input_off
+            except ImportError:                       # host tests: no machine module
+                input_off = None
+        self._input_off = input_off
         self._Pin = pin_cls
         self._ads = ads
         self._expanders = expanders or {}
@@ -32,6 +40,7 @@ class ResistanceMeter:
         for name, (drive, top_ch, ref) in R2_RANGES.items():
             pin = pin_cls(drive, pin_cls.IN)          # high-Z = range off
             self._ranges[name] = (pin, top_ch, ref)
+            self._release(pin, drive)
         self._cal_path = cal_path
         self._lock = asyncio.Lock()
         self.lead_ohms = self._load_cal().get("lead_ohms", 0.0)
@@ -49,6 +58,11 @@ class ResistanceMeter:
             json.dump({"lead_ohms": self.lead_ohms}, f)
 
     # --- measurement ---
+    def _release(self, pin, gpio):
+        pin.init(self._Pin.IN)
+        if self._input_off:
+            self._input_off(gpio)
+
     def _read_volts(self, channel, full_scale):
         vals = [self._ads.read_volts(channel, full_scale) for _ in range(SAMPLES)]
         return rmath.trimmed_mean(vals)
@@ -61,6 +75,7 @@ class ResistanceMeter:
 
     async def _measure_range(self, name):
         pin, top_ch, ref = self._ranges[name]
+        gpio = R2_RANGES[name][0]
         pin.init(self._Pin.OUT, value=1)
         try:
             await _sleep_ms(SETTLE_MS)
@@ -73,7 +88,7 @@ class ResistanceMeter:
             # Let the coil current decay through R_REF before going high-Z (limits inductive kick).
             pin.init(self._Pin.OUT, value=0)
             await _sleep_ms(DISCHARGE_MS)
-            pin.init(self._Pin.IN)
+            self._release(pin, gpio)
         status, ohms = rmath.compute(ref, v_top, v_node)
         status = rmath.classify_range(name, status, ohms)
         return {"range": name, "status": status, "raw_ohms": ohms, "v_top": v_top, "v_node": v_node}

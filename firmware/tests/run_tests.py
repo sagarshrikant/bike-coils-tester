@@ -262,6 +262,20 @@ def test_ranges_released_after_measure():
             assert c.pins[pin] == ("in", None), (rng, c.pins[pin])
 
 
+def test_released_pins_get_their_input_buffer_off():
+    # RP2350 erratum E9: every high-Z drive pin must have its input buffer turned off, at start and after each range.
+    with tempfile.TemporaryDirectory() as d:
+        c = Circuit(10000)
+        offs = []
+        m = resistance.ResistanceMeter(c.ads(), c.pin_cls(), os.path.join(d, "cal.json"), input_off=offs.append)
+        assert sorted(offs) == [14, 15], offs
+        offs.clear()
+        run(m.measure("1k"))
+        assert offs == [14] and c.pins[14] == ("in", None), offs
+        run(m.measure("10k"))
+        assert offs == [14, 15] and c.pins[15] == ("in", None), offs
+
+
 def test_self_test_passes_with_open_clips():
     with tempfile.TemporaryDirectory() as d:
         c, m = make_meter(None, d)
