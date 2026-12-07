@@ -1,5 +1,5 @@
-/// CH-PU auto-range in the app: start on the least sensitive range and follow the firmware's advice
-/// (ch-pu-pickup.md, "Auto-range procedure"). Each step needs a new flick, so the screen asks for one.
+// CH-PU auto-range in the app: start on the least sensitive range and follow the firmware's advice
+// (ch-pu-pickup.md, "Auto-range procedure"). Each step needs a new flick, so the screen asks for one.
 import '../models/pickup_result.dart';
 
 const pickupRanges = ['100', '20', '5']; // least sensitive first

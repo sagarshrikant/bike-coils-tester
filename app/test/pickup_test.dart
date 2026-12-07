@@ -106,10 +106,12 @@ void main() {
     final info = DeviceInfo.fromJson({'fw_version': '0.2.0', 'features': ['resistance', 'flex', 'pickup']});
     await tester.pumpWidget(MaterialApp(home: PickupScreen(api: api, info: info)));
 
+    await tester.ensureVisible(find.text('Range: auto'));
     await tester.tap(find.text('Range: auto'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Range: ±5 V').last);
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Capture'));
     await tester.tap(find.text('Capture'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
