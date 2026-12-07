@@ -77,3 +77,26 @@ def analyze(times_us, v_in, thr_frac=0.2):
             last_i = i
     out["width_us"] = times_us[last_i] - times_us[first_i] if first_i is not None else 0
     return out
+
+
+def decimate_minmax(times_us, v, n_out=400):
+    """Shrink a capture for the app chart without losing the peaks: the samples are cut into n_out / 2
+    buckets and each bucket keeps its minimum and its maximum, in time order. Returns (times_us, v) lists."""
+    n = len(v)
+    if n <= n_out:
+        return list(times_us), list(v)
+    buckets = max(1, n_out // 2)
+    size = (n + buckets - 1) // buckets
+    t_out, v_out = [], []
+    for start in range(0, n, size):
+        end = min(n, start + size)
+        lo = hi = start
+        for i in range(start + 1, end):
+            if v[i] < v[lo]:
+                lo = i
+            if v[i] > v[hi]:
+                hi = i
+        for i in sorted({lo, hi}):
+            t_out.append(times_us[i])
+            v_out.append(v[i])
+    return t_out, v_out

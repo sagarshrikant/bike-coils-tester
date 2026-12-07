@@ -1,9 +1,11 @@
 # HTTP API routes (/api/v1). Kept free of machine/network imports so it runs on the host in tests.
 import time
 
+import flexstats
+import pumath
 from httpd import Server
 
-FW_VERSION = "0.1.0"
+FW_VERSION = "0.2.0"
 
 INDEX_HTML = """<!doctype html><meta name=viewport content="width=device-width">
 <title>Coil Tester</title><body style="font-family:sans-serif;max-width:30em;margin:1em auto;padding:0 1em">
@@ -24,10 +26,51 @@ def _ticks_ms():
     return time.ticks_ms() if hasattr(time, "ticks_ms") else int(time.time() * 1000)
 
 
-def build(meter, net_info):
-    """meter: ResistanceMeter; net_info: dict with 'mode' and 'ip'."""
+FLEX_MAX_S = 120
+FLEX_STEP_PCT = 1.0        # a reading more than this far from the baseline is reported as an event
+FLEX_MAX_EVENTS = 50
+CAPTURE_MAX_S = 30
+WAVE_POINTS = 400          # points sent to the app per capture (min / max per bucket, peaks kept)
+
+
+async def run_flex(meter, seconds):
+    """P2: repeated CH-R2 readings for 'seconds' while the lead is flexed. Returns the summary, the baseline
+    and every reading that is not ok or moves more than FLEX_STEP_PCT from the baseline (time in ms)."""
+    readings, events = [], []
+    baseline = None
+    t0 = _ticks_ms()
+    while _ticks_ms() - t0 < seconds * 1000:
+        r = await meter.measure("auto")
+        readings.append((r["status"], r["ohms"]))
+        if baseline is None and len(readings) == 3 and all(st == "ok" for st, _ in readings):
+            baseline = sorted(o for _, o in readings)[1]
+        odd = r["status"] != "ok" or (baseline and abs(r["ohms"] - baseline) / baseline * 100 > FLEX_STEP_PCT)
+        if odd and len(events) < FLEX_MAX_EVENTS:
+            events.append({"t_ms": _ticks_ms() - t0, "status": r["status"], "ohms": r["ohms"]})
+    out = flexstats.flex_summary(readings)
+    out["good"] = out.pop("ok")                 # number of ok readings; "ok" is the HTTP success flag
+    for k in ("min", "max", "mean"):
+        if out[k] is not None:
+            out[k] = round(out[k], 2)
+    for k in ("spread_pct", "max_jump_pct"):
+        if out[k] is not None:
+            out[k] = round(out[k], 3)
+    out.update({"ok": True, "seconds": seconds, "baseline_ohms": baseline, "events": events})
+    return out
+
+
+def _r(x, nd):
+    return None if x is None else round(x, nd)
+
+
+def build(meter, net_info, pickup=None):
+    """meter: ResistanceMeter; net_info: dict with 'mode' and 'ip'; pickup: PickupInput (CH-PU) or None."""
     srv = Server()
     boot_ms = _ticks_ms()
+    state = {"busy": None, "pickup_self_test": None}
+
+    def busy_error():
+        return 409, {"ok": False, "error": "busy: %s is running" % state["busy"]}
 
     @srv.route("GET", "/")
     async def index(q, body):
@@ -43,15 +86,77 @@ def build(meter, net_info):
             "mode": net_info.get("mode"),
             "uptime_s": (_ticks_ms() - boot_ms) // 1000,
             "lead_ohms": round(meter.lead_ohms, 3),
-            "features": ["resistance"],
+            "features": ["resistance", "flex"] + (["pickup"] if pickup else []),
         }
 
     @srv.route("GET", "/api/v1/resistance")
     async def resistance(q, body):
+        if state["busy"]:
+            return busy_error()
         return 200, await meter.measure(q.get("range", "auto"))
+
+    @srv.route("POST", "/api/v1/resistance/flex")
+    async def flex(q, body):
+        seconds = int(q.get("seconds", "40"))
+        if not 1 <= seconds <= FLEX_MAX_S:
+            raise ValueError("seconds must be 1 to %d" % FLEX_MAX_S)
+        if state["busy"]:
+            return busy_error()
+        state["busy"] = "flex test"
+        try:
+            return 200, await run_flex(meter, seconds)
+        finally:
+            state["busy"] = None
+
+    if pickup:
+        @srv.route("POST", "/api/v1/pickup/selftest")
+        async def pu_selftest(q, body):
+            if state["busy"]:
+                return busy_error()
+            state["busy"] = "pickup self-test"
+            try:
+                res = pickup.self_test()
+            finally:
+                state["busy"] = None
+            state["pickup_self_test"] = res["ok"]
+            res["pass"] = res.pop("ok")
+            res["ok"] = True
+            return 200, res
+
+        @srv.route("POST", "/api/v1/pickup/capture")
+        async def pu_capture(q, body):
+            rng = q.get("range", "100")
+            load = q.get("load", "none")
+            timeout_s = int(q.get("timeout_s", "15"))
+            if load not in ("none", "1k", "10k"):
+                raise ValueError("load must be none, 1k or 10k")
+            if not 1 <= timeout_s <= CAPTURE_MAX_S:
+                raise ValueError("timeout_s must be 1 to %d" % CAPTURE_MAX_S)
+            if state["busy"]:
+                return busy_error()
+            state["busy"] = "pickup capture"
+            try:
+                pickup.set_range(rng)
+                if load != "none":
+                    pickup.set_load(load, True)
+                res = pickup.capture_pulse(n=2000, trigger_v=0.015, timeout_ms=timeout_s * 1000, keep_samples=True)
+            finally:
+                for name in ("1k", "10k"):
+                    pickup.set_load(name, False)
+                state["busy"] = None
+            times, v = res.pop("times_us", []), res.pop("v_in", [])
+            t_out, v_out = pumath.decimate_minmax(times, v, WAVE_POINTS)
+            for k in ("pos_peak", "neg_peak"):
+                if k in res:
+                    res[k] = _r(res[k], 3)
+            res.update({"ok": True, "load": load, "self_tested": state["pickup_self_test"],
+                        "wave": {"t_us": list(t_out), "v": [round(x, 3) for x in v_out]}})
+            return 200, res
 
     @srv.route("POST", "/api/v1/calibrate/zero")
     async def zero(q, body):
+        if state["busy"]:
+            return busy_error()
         lead = await meter.calibrate_zero()
         return 200, {"ok": True, "lead_ohms": round(lead, 3)}
 

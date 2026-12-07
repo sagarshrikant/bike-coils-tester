@@ -595,6 +595,71 @@ def test_pickup_capture_pulse():
     assert r["status"] == "no_signal", r
 
 
+def test_decimate_minmax_keeps_peaks():
+    t = list(range(0, 20000, 10))
+    v = [0.0] * len(t)
+    v[777], v[1500] = 5.0, -3.0
+    to, vo = pumath.decimate_minmax(t, v, 100)
+    assert len(vo) <= 100 and max(vo) == 5.0 and min(vo) == -3.0
+    assert to == sorted(to) and to[vo.index(5.0)] == 7770
+    assert pumath.decimate_minmax([1, 2], [0.5, 0.6], 100) == ([1, 2], [0.5, 0.6])
+
+
+def test_api_pickup_selftest_capture_and_flex():
+    pickup._ticks_us = fake_clock()
+    with tempfile.TemporaryDirectory() as d:
+        _, m = make_meter(500, d)
+        sim, pu = make_pu()
+        srv = app.build(m, {"mode": "ap", "ip": "192.168.4.1"}, pu)
+        info = json.loads(run(srv.dispatch("GET", "/api/v1/info"))[2])
+        assert "pickup" in info["features"] and "flex" in info["features"], info
+
+        st, _, body = run(srv.dispatch("POST", "/api/v1/pickup/selftest"))
+        r = json.loads(body)
+        assert st == 200 and r["ok"] and r["pass"] and "100" in r["results"], r
+
+        start = sim.reads                                       # the self-test used up ADC reads
+
+        def sig(i):
+            k = i - start - 300
+            return 40.0 if 0 <= k < 15 else (-32.0 if 15 <= k < 30 else 0.0)
+        sim.signal = sig
+        st, _, body = run(srv.dispatch("POST", "/api/v1/pickup/capture?range=100&load=10k&timeout_s=2"))
+        r = json.loads(body)
+        assert st == 200 and r["ok"] and r["status"] == "ok" and r["first"] == "pos", r
+        assert abs(r["pos_peak"] - 40.0) < 1.5 and r["self_tested"] is True and r["load"] == "10k", r
+        assert 0 < len(r["wave"]["v"]) <= app.WAVE_POINTS and len(r["wave"]["t_us"]) == len(r["wave"]["v"])
+        assert max(r["wave"]["v"]) == r["pos_peak"]
+        for spec in PU_LOADS.values():
+            assert sim.state(spec) != 1, spec                  # the load is off again after the capture
+
+        st, _, body = run(srv.dispatch("POST", "/api/v1/pickup/capture?load=5k"))
+        assert st == 400, body
+        st, _, body = run(srv.dispatch("POST", "/api/v1/pickup/capture?range=50"))
+        assert st == 400, body
+
+        st, _, body = run(srv.dispatch("POST", "/api/v1/resistance/flex?seconds=1"))
+        r = json.loads(body)
+        assert st == 200 and r["ok"] and r["verdict"] == "pass" and r["events"] == [], r
+        assert r["count"] >= 3 and r["good"] == r["count"] and abs(r["baseline_ohms"] - 500) < 10, r
+        st, _, _ = run(srv.dispatch("POST", "/api/v1/resistance/flex?seconds=500"))
+        assert st == 400
+
+
+def test_api_busy_guard():
+    with tempfile.TemporaryDirectory() as d:
+        _, m = make_meter(150, d)
+        srv = app.build(m, {"mode": "ap", "ip": "x"})
+
+        async def both():
+            flex = asyncio.ensure_future(srv.dispatch("POST", "/api/v1/resistance/flex?seconds=1"))
+            await asyncio.sleep(0.05)
+            second = await srv.dispatch("GET", "/api/v1/resistance")
+            return await flex, second
+        (st1, _, _), (st2, _, body2) = run(both())
+        assert st1 == 200 and st2 == 409 and b"busy" in body2, body2
+
+
 # ---------------------------------------------------------------- CH-TG trigger generator and arm stage
 import arm  # noqa: E402
 import tgmath  # noqa: E402

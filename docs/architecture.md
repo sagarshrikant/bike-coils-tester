@@ -57,9 +57,12 @@ Flutter **web** build can call it.
 
 | Method | Path | Response |
 |---|---|---|
-| GET | `/api/v1/info` | `{device, fw_version, ip, mode, uptime_s, lead_ohms}` |
+| GET | `/api/v1/info` | `{device, fw_version, ip, mode, uptime_s, lead_ohms, features}`; `features` lists `resistance`, `flex`, `pickup` |
 | GET | `/api/v1/resistance?range=auto\|1k\|10k` | Resistance result (below) |
 | POST | `/api/v1/calibrate/zero` | Measures with clips shorted, stores the lead offset → `{ok, lead_ohms}` |
+| POST | `/api/v1/resistance/flex?seconds=40` | P2: CH-R2 reads over and over for 1–120 s while the lead is flexed (the request takes that long) → flex result (below) |
+| POST | `/api/v1/pickup/selftest` | CH-PU self-test, **J7 open** → `{ok, pass, v_bias, results{100,20,5}}`; stores the per-range gain used by captures |
+| POST | `/api/v1/pickup/capture?range=100\|20\|5&load=none\|10k\|1k&timeout_s=15` | P4/P6: waits up to `timeout_s` (1–30) for one pulse on J7 → capture result (below) |
 | GET | `/` | Small HTML page for a quick check from any browser |
 
 Resistance result:
@@ -78,6 +81,28 @@ Resistance result:
   "t_ms": 123456
 }
 ```
+
+Flex result (P2):
+
+```json
+{"ok": true, "verdict": "pass", "seconds": 40, "count": 328, "good": 328, "events": [],   // events: {t_ms, status, ohms}
+ "baseline_ohms": 497.63, "min": 497.56, "max": 499.04, "mean": 498.19, "spread_pct": 0.297, "max_jump_pct": 0.026}
+```
+
+`verdict` is `pass` when there are no events and the spread is below 2 % (test-plan.md P2).
+
+Capture result (P4 / P6):
+
+```json
+{"ok": true, "status": "ok",           // ok | no_signal (nothing crossed the trigger within timeout_s)
+ "range": "5", "full_scale_v": 5.05, "load": "none", "self_tested": true,
+ "pos_peak": 1.37, "neg_peak": -0.285, "first": "pos", "peak_gap_us": 1080, "width_us": 18000,
+ "clipped": false, "advice": null,     // or "small: use a more sensitive range and flick again", "clipped: ..."
+ "rate_hz": 57000, "samples": 2050,
+ "wave": {"t_us": [0, 35, ...], "v": [0.01, 0.02, ...]}}   // at most 400 points, min/max per bucket (peaks kept)
+```
+
+Only one long job runs at a time: while a flex test, self-test or capture runs, the other routes answer **409** `{"ok": false, "error": "busy: ..."}`.
 
 Errors: `{"ok": false, "error": "message"}` with HTTP 4xx/5xx.
 

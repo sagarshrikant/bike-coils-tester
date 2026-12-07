@@ -4,7 +4,7 @@ import asyncio
 import json
 
 MAX_BODY = 4096
-_REASONS = {200: "OK", 204: "No Content", 400: "Bad Request", 404: "Not Found",
+_REASONS = {200: "OK", 204: "No Content", 400: "Bad Request", 404: "Not Found", 409: "Conflict",
             405: "Method Not Allowed", 500: "Internal Server Error"}
 _CORS = ("Access-Control-Allow-Origin: *\r\n"
          "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
