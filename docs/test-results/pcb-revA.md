@@ -198,3 +198,10 @@ Supply 12.0 V, limit 100 mA, J1 pin 1 = 12V_IN, pin 2 = GND_P (beeps to JP22). J
 - Biphasic 6000 RPM, 500 us / 200 us gap / 300 us at +3 V / -1 V, 100 ohm source: levels +3 V and -1 V, widths and gap as programmed (the gap was first misread at 100 us/div; at 50 us/div it is 200 us, and a 1000 us gap shows as 1 ms). PASS.
 - **Edge times: rise and fall below 20 us (about 10 us)**, from the scope at 10 us/div. The minimum pulse width in the firmware is now 50 us.
 - Not done: ringing and overshoot with a real CDI input connected, jitter statistics, the other two source impedances on the scope.
+
+## P2: flex test with the golden pickup on J6 (2026-12-07)
+
+`tools/bringup/p2_flex.py` (CH-R2 auto range, repeated readings for 40 s while the lead is bent by hand at the coil body, along the wire and at the connector), USB only.
+- First attempt: `OSError: [Errno 5] EIO` from the ADS1115 (0x48) on the very first reading, before any flexing (no I²C answer). The second run worked; cause not found (module seating after the trip is the suspect). Watch for it again.
+- Result: baseline 497.63 Ω (1k range), 328 readings, all ok, **0 events**, min 497.56 Ω, max 499.04 Ω, mean 498.19 Ω, **spread 0.30 %**, largest jump between readings 0.03 %. **Verdict: pass** (limit 2 %).
+- 498.2 Ω against 500.1 Ω on 2026-12-02 (-0.4 %): within what the copper's temperature coefficient (about 0.4 % per °C) explains.
