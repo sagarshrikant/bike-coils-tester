@@ -1,6 +1,6 @@
 # Routing progress (read this first when resuming)
 
-**RESUME HERE (2026-12-07): Rev A bring-up stages 0-6 PASSED (results in docs/test-results/pcb-revA.md); CH-TG trigger sequencer (arm.py, trigger.py, D30) tested on the scope; P2 flex script written (tools/bringup/p2_flex.py, not run yet). NOW: Stage 7, golden DC-CDI (Woostar 6-pin) triggered by CH-TG, with the ignition coil + enclosed spark gap as load (D29: trigger output only, no CDI measurement yet). Still open: JM2 readbacks, reverse-supply path with the arm chain closed, CH-R2 47 ohm / 1k / 10k.**
+**RESUME HERE (2026-12-07): Rev A bring-up stages 0-6 PASSED (results in docs/test-results/pcb-revA.md); CH-TG trigger sequencer (arm.py, trigger.py, D30) tested on the scope; P2 flex script written (tools/bringup/p2_flex.py, not run yet). Stage 7 (golden DC-CDI fired by CH-TG) WAITS for an ignition coil + spark plug (user has none, 2026-12-07; buy a GY6 scooter coil + plug + cap). NOW: P2 flex test with p2_flex.py (D29 item 1). Still open: JM2 readbacks, reverse-supply path with the arm chain closed, CH-R2 47 ohm / 1k / 10k.**
 
 Routing rules: F.Cu with the net-class width; long runs may use B.Cu with vias; nothing crosses the slot; vias 0.6 / 0.3 mm.
 default 0.25 mm); the bottom layer (B.Cu) is kept for the ground pours (milestone M2); nothing crosses the slot; vias 0.6 / 0.3 mm.
