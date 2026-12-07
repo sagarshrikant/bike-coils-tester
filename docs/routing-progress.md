@@ -1,6 +1,6 @@
 # Routing progress (read this first when resuming)
 
-**RESUME HERE (2026-12-03, end of session): PCB Rev A is built and being brought up; results in docs/test-results/pcb-revA.md. Stages 0, 1, 2 and 3 (CH-R2 incl. self-test) PASSED; Stage 4 (CH-PU) assembled, V_BIAS 1.65 V OK. D201 is off (D28). NEXT SESSION: CH-PU firmware (range switches EXP1.A0-A2, loads A3/A4, PU_TEST A5, MCP4822 over SPI0, comparator/flick test), then Stage 4 checks and the flick test with the golden pickup. Also still open: 47 ohm / 1 kohm / 10 kohm readings on CH-R2, Stage 5 onward (12 V, needs a current-limited supply; fit R114 so MID_SENSE reads 1). The user travels to India about 4-5 Dec with the board. No Python in the container: the user runs python3 firmware/tests/run_tests.py (16 tests pass on the host).**
+**RESUME HERE (2026-12-07): Rev A bring-up stages 0-6 PASSED (results in docs/test-results/pcb-revA.md); CH-TG trigger sequencer (arm.py, trigger.py, D30) tested on the scope; P2 flex script written (tools/bringup/p2_flex.py, not run yet). NOW: Stage 7, golden DC-CDI (Woostar 6-pin) triggered by CH-TG, with the ignition coil + enclosed spark gap as load (D29: trigger output only, no CDI measurement yet). Still open: JM2 readbacks, reverse-supply path with the arm chain closed, CH-R2 47 ohm / 1k / 10k.**
 
 Routing rules: F.Cu with the net-class width; long runs may use B.Cu with vias; nothing crosses the slot; vias 0.6 / 0.3 mm.
 default 0.25 mm); the bottom layer (B.Cu) is kept for the ground pours (milestone M2); nothing crosses the slot; vias 0.6 / 0.3 mm.
