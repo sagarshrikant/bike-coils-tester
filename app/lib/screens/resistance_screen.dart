@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Baseline; // Flutter's Baseline widget clashes with models/baseline.dart
 
 import '../api/tester_api.dart';
 import '../data/baseline_store.dart';
