@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../models/pickup_result.dart';
 import '../models/resistance_result.dart';
 
 class TesterApiException implements Exception {
@@ -22,12 +23,12 @@ class TesterApi {
         _client = client ?? http.Client();
 
   Future<Map<String, dynamic>> _call(String method, String path,
-      [Map<String, String>? query]) async {
+      [Map<String, String>? query, Duration? wait]) async {
     final uri = base.replace(path: path, queryParameters: query);
     final http.Response res;
     try {
       res = await (method == 'POST' ? _client.post(uri) : _client.get(uri))
-          .timeout(timeout);
+          .timeout(wait ?? timeout);
     } catch (e) {
       throw TesterApiException('Cannot reach tester at ${base.host}: $e');
     }
@@ -53,6 +54,19 @@ class TesterApi {
   Future<double> calibrateZero() async =>
       ((await _call('POST', '/api/v1/calibrate/zero'))['lead_ohms'] as num)
           .toDouble();
+
+  /// CH-PU self-test; J7 must be open. Takes a few seconds.
+  Future<PickupSelfTest> pickupSelfTest() async => PickupSelfTest.fromJson(
+      await _call('POST', '/api/v1/pickup/selftest', null, const Duration(seconds: 20)));
+
+  /// Waits up to [timeoutS] for one pulse on J7 (the user flicks the pickup), then returns it.
+  Future<PickupCapture> pickupCapture({String range = '100', String load = 'none', int timeoutS = 15}) async =>
+      PickupCapture.fromJson(await _call('POST', '/api/v1/pickup/capture',
+          {'range': range, 'load': load, 'timeout_s': '$timeoutS'}, Duration(seconds: timeoutS + 10)));
+
+  /// P2: the tester reads the coil on J6 for [seconds] while the user flexes the lead; returns the summary.
+  Future<FlexResult> flexTest({int seconds = 40}) async => FlexResult.fromJson(await _call(
+      'POST', '/api/v1/resistance/flex', {'seconds': '$seconds'}, Duration(seconds: seconds + 15)));
 
   void close() => _client.close();
 }

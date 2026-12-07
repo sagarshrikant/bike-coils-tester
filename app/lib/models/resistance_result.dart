@@ -37,6 +37,7 @@ class DeviceInfo {
   final String mode;
   final int uptimeS;
   final double leadOhms;
+  final List<String> features; // resistance, flex, pickup (older firmware: empty)
 
   DeviceInfo({
     required this.fwVersion,
@@ -44,7 +45,10 @@ class DeviceInfo {
     required this.mode,
     required this.uptimeS,
     required this.leadOhms,
+    this.features = const [],
   });
+
+  bool has(String feature) => features.contains(feature);
 
   factory DeviceInfo.fromJson(Map<String, dynamic> j) => DeviceInfo(
         fwVersion: j['fw_version'] as String,
@@ -52,5 +56,6 @@ class DeviceInfo {
         mode: j['mode'] as String? ?? '',
         uptimeS: (j['uptime_s'] as num? ?? 0).toInt(),
         leadOhms: (j['lead_ohms'] as num? ?? 0).toDouble(),
+        features: [for (final f in (j['features'] as List? ?? const [])) f as String],
       );
 }

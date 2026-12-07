@@ -102,6 +102,8 @@ Capture result (P4 / P6):
  "wave": {"t_us": [0, 35, ...], "v": [0.01, 0.02, ...]}}   // at most 400 points, min/max per bucket (peaks kept)
 ```
 
+App: `app/lib/screens/pickup_screen.dart` (Pickup coil tests, opened from the resistance screen's chart icon) uses these routes; auto-range is done in the app (`logic/pickup_range.dart`), one new flick per range step.
+
 Only one long job runs at a time: while a flex test, self-test or capture runs, the other routes answer **409** `{"ok": false, "error": "busy: ..."}`.
 
 Errors: `{"ok": false, "error": "message"}` with HTTP 4xx/5xx.

@@ -7,6 +7,7 @@ import '../logic/baseline_compare.dart';
 import '../logic/verdict.dart';
 import '../models/baseline.dart';
 import '../models/resistance_result.dart';
+import 'pickup_screen.dart';
 
 class _Entry {
   final CoilSpec spec;
@@ -170,6 +171,13 @@ class _ResistanceScreenState extends State<ResistanceScreen> {
       appBar: AppBar(
         title: const Text('Coil resistance'),
         actions: [
+          if (widget.info.has('pickup') || widget.info.has('flex'))
+            IconButton(
+              tooltip: 'Pickup coil tests',
+              icon: const Icon(Icons.show_chart),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => PickupScreen(api: widget.api, info: widget.info))),
+            ),
           Center(
               child: Padding(
             padding: const EdgeInsets.only(right: 16),
