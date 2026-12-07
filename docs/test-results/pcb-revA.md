@@ -223,3 +223,7 @@ about 46 µA through R_REF2 into a node at 1.64 V, on top of 1.6 mA from GP14: +
 GP14 feeds the node through only 1 kΩ: large error. Low ohms (47 Ω, 100 Ω) and 47 kΩ (node above 2.2 V) were not affected, which is why
 the earlier readings were good.
 **Fix (firmware):** `rp2pad.input_off()` turns the input buffer off on each released drive pin (`ResistanceMeter._release`). Re-test pending.
+**Re-test with the fix (2026-12-07), USB re-plugged:**
+- 10 kΩ: at rest AIN0..2 0.001 / 0.002 / 0.002 V (was 1.59 / 1.69 / 2.11 V). 1k range 10 168 Ω, 10k range 10 179.6 Ω, auto 10 180.5 Ω (10k). The two ranges agree within 0.1 % (was 54 % apart); +1.8 % against the marked value is the resistor's own tolerance.
+- 1 kΩ: at rest 0.000 V. 1k range 995.9 Ω, 10k range 998.6 Ω, auto 995.9 Ω (1k). The ranges agree within 0.3 % (was 2.7 % apart).
+- **Fix confirmed. Stage 3 complete:** 47 Ω, 100 Ω, 1 kΩ, 10 kΩ, 47 kΩ, the golden pickup and the self-test all pass.

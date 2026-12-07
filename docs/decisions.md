@@ -208,3 +208,8 @@ The user wants, in this order:
 - **Limits:** V_AMP+ at most 8 V (mux +9 V supply), V_AMP- at most 3.3 V, pulses at least 50 us (edges measured at 10 to 20 us on the scope), pulse train at most 80 % of the period, 1 to 20000 RPM.
 - **Source impedance:** the nominal value plus 127 ohm (measured on the board 2026-12-05).
 - Not in this step: HTTP API route, app screen (separate change, API and app together as CLAUDE.md requires).
+
+## D31: RP2350 erratum E9, input buffer off on high-Z pins (2026-12-07)
+
+**Finding:** on the Pico 2 W (RP2350), a GPIO set as an input with its input buffer on floats up to about 2.2 V and sources current into a weak load. In CH-R2 the idle drive pin (GP14 or GP15) pushed current through its R_REF into the node: +2.6 % on 1 kΩ, +54 % on 10 kΩ on the 10k range (`docs/test-results/pcb-revA.md`).
+**Decision:** a pin that only has to be high-Z gets its input buffer turned off (`firmware/src/rp2pad.py`, `input_off(gpio)`); `ResistanceMeter` does this at start-up and after every range. Rule for new code: any GPIO released to high-Z next to a weak node (high-value resistors, peak holds) uses `input_off`. Pins used as real digital inputs (ARM_SENSE, comparator outputs, MID_SENSE through the expander) are strongly driven and need nothing. ADC pins already have the digital input off (MicroPython's `ADC` does this).
