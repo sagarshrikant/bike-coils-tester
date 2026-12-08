@@ -45,6 +45,18 @@ from the Pico itself.
    `firmware/src/wifi_config.py`). Android may say "no internet": choose *stay connected*.
 2. `flutter run` (pick the device), enter `192.168.4.1`, then tap **Connect**.
 
+**Phone browser (no native build), laptop also on CoilTester:**
+
+```
+flutter build web --release --no-web-resources-cdn
+cd build/web && python3 -m http.server 8080 --bind 0.0.0.0
+```
+
+The phone opens `http://<laptop IP>:8080` (e.g. 192.168.4.17). The tester's Wi-Fi has no internet, so the
+build must not fetch anything from Google: `--no-web-resources-cdn` bundles CanvasKit and Roboto is
+bundled in `assets/fonts/`. The first load takes about 40-50 s because the Pico relays the ~10 MB between
+laptop and phone; `flutter run -d web-server` (debug build) is too slow for that and never loads.
+
 ## Structure
 
 | Path | What |
