@@ -19,3 +19,14 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+
+  # Roboto bundled (Apache 2.0, googlefonts/roboto v2.138): without it Flutter web fetches Roboto from
+  # fonts.gstatic.com, which hangs the page on the tester's own Wi-Fi (no internet).
+  fonts:
+    - family: Roboto
+      fonts:
+        - asset: assets/fonts/Roboto-Regular.ttf
+        - asset: assets/fonts/Roboto-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Roboto-Bold.ttf
+          weight: 700
