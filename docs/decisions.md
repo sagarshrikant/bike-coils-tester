@@ -213,3 +213,29 @@ The user wants, in this order:
 
 **Finding:** on the Pico 2 W (RP2350), a GPIO set as an input with its input buffer on floats up to about 2.2 V and sources current into a weak load. In CH-R2 the idle drive pin (GP14 or GP15) pushed current through its R_REF into the node: +2.6 % on 1 kΩ, +54 % on 10 kΩ on the 10k range (`docs/test-results/pcb-revA.md`).
 **Decision:** a pin that only has to be high-Z gets its input buffer turned off (`firmware/src/rp2pad.py`, `input_off(gpio)`); `ResistanceMeter` does this at start-up and after every range. Rule for new code: any GPIO released to high-Z next to a weak node (high-value resistors, peak holds) uses `input_off`. Pins used as real digital inputs (ARM_SENSE, comparator outputs, MID_SENSE through the expander) are strongly driven and need nothing. ADC pins already have the digital input off (MicroPython's `ADC` does this).
+
+## D32: the garage UI is a web app served by the Pico; Flutter stays the engineering app (2026-12-09)
+
+**Context:** the service person in the garage has a phone, no laptop, and the CoilTester Wi-Fi has no internet. A hosted website
+cannot work (no internet on that network; an https page cannot call the tester's http address). Flutter needs an install
+(free on Android as an APK, not on iPhone without a Mac), and its web build (about 10 MB) loads in about 45 s through the
+laptop and the Rev A antenna.
+**Decision:** one small web app (HTML, CSS, plain JavaScript, about 45 kB, no libraries) lives in `firmware/src/www` and is
+served by the Pico at `http://192.168.4.1/`. It opens on any phone with no install and no internet. It is the garage UI:
+plain words, one step per screen, GOOD / CHECK / BAD, results and the known-good reference kept on the phone. An "Engineer
+mode" switch shows raw numbers and the manual trigger form. Verdict logic is in `www/logic.js` (tested with node:
+`firmware/tests/www_logic.test.js`). The Flutter app stays for development; its API client follows the firmware API.
+Scope for now (2026-12 India trip): pickup coil (wire, bend, signal) and DC-CDI + ignition coil spark test. AC-CDI later.
+
+## D33: CDI spark test over Wi-Fi with a dead-man and the watchdog (2026-12-09)
+
+**Context:** firing a CDI needs the tester off the laptop USB (safety rule 5), so the spark test must run from the phone.
+**Decision:** `firmware/src/cdi.py` (`CdiSession`) wraps Arm and TriggerGenerator behind `/api/v1/cdi/*`. Runs go in the
+background (1-30 s) so STOP and status always answer. Extra protection on top of the hardware interlocks:
+- **dead-man:** the app polls status every second while armed; no poll for 5 s (phone locked, out of range) disarms;
+- the rail dropping (ARM switch, E-STOP) disarms and the app says why; 120 s armed without a run disarms;
+- the **hardware watchdog** (5 s) starts on the first arming and is fed by the supervisor; the pickup capture loop feeds it too;
+- every other measurement answers 409 while armed.
+The guided test runs 600 RPM with a gentle trigger (+2 / −1 V, biphasic 500 / 200 / 300 µs, 470 Ω source), steps the trigger up
+(+3.5, +6 V, then a negative-only pulse) until the user sees sparks, then 1500, 3000 and 6000 RPM. The user answers
+"steady / some missing / no spark"; the board does not measure the CDI output yet (D29).

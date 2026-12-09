@@ -68,7 +68,8 @@ parts are compared to them. Plan phases around what's on hand first.
 
 - Code lives in `firmware/src/`. Hardware access (`machine`, `network`) stays in thin wrappers.
   Measurement math stays pure, so `firmware/tests/` can run it on the host with CPython.
-- Run host tests: `python3 firmware/tests/run_tests.py`
+- Run host tests: `python3 firmware/tests/run_tests.py`, and for the web app logic `node firmware/tests/www_logic.test.js`
+- Web app (garage UI, D32): `firmware/src/www` (plain HTML/CSS/JS, no build step, no internet), served by the Pico at `/`.
 - Deploy: `mpremote connect auto fs cp -r firmware/src/. :` then `mpremote reset`
 - Wi-Fi credentials go in `firmware/src/wifi_config.py` (gitignored). The template is
   `wifi_config.example.py`.

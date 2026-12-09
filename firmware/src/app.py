@@ -5,7 +5,7 @@ import flexstats
 import pumath
 from httpd import Server
 
-FW_VERSION = "0.2.0"
+FW_VERSION = "0.3.0"
 
 INDEX_HTML = """<!doctype html><meta name=viewport content="width=device-width">
 <title>Coil Tester</title><body style="font-family:sans-serif;max-width:30em;margin:1em auto;padding:0 1em">
@@ -63,18 +63,25 @@ def _r(x, nd):
     return None if x is None else round(x, nd)
 
 
-def build(meter, net_info, pickup=None):
-    """meter: ResistanceMeter; net_info: dict with 'mode' and 'ip'; pickup: PickupInput (CH-PU) or None."""
-    srv = Server()
+def build(meter, net_info, pickup=None, cdi=None, static_dir=None):
+    """meter: ResistanceMeter; net_info: dict with 'mode' and 'ip'; pickup: PickupInput (CH-PU) or None;
+    cdi: CdiSession (Stage 7 spark test) or None; static_dir: folder of the web app (www), None = small page."""
+    srv = Server(static_dir)
     boot_ms = _ticks_ms()
     state = {"busy": None, "pickup_self_test": None}
 
     def busy_error():
+        if cdi and cdi.armed:
+            return 409, {"ok": False, "error": "busy: the CDI test is armed, disarm first"}
         return 409, {"ok": False, "error": "busy: %s is running" % state["busy"]}
 
-    @srv.route("GET", "/")
-    async def index(q, body):
-        return 200, INDEX_HTML
+    def blocked():
+        return state["busy"] or (cdi and cdi.armed)
+
+    if not static_dir:
+        @srv.route("GET", "/")
+        async def index(q, body):
+            return 200, INDEX_HTML
 
     @srv.route("GET", "/api/v1/info")
     async def info(q, body):
@@ -86,12 +93,12 @@ def build(meter, net_info, pickup=None):
             "mode": net_info.get("mode"),
             "uptime_s": (_ticks_ms() - boot_ms) // 1000,
             "lead_ohms": round(meter.lead_ohms, 3),
-            "features": ["resistance", "flex"] + (["pickup"] if pickup else []),
+            "features": ["resistance", "flex"] + (["pickup"] if pickup else []) + (["cdi"] if cdi else []),
         }
 
     @srv.route("GET", "/api/v1/resistance")
     async def resistance(q, body):
-        if state["busy"]:
+        if blocked():
             return busy_error()
         return 200, await meter.measure(q.get("range", "auto"))
 
@@ -100,7 +107,7 @@ def build(meter, net_info, pickup=None):
         seconds = int(q.get("seconds", "40"))
         if not 1 <= seconds <= FLEX_MAX_S:
             raise ValueError("seconds must be 1 to %d" % FLEX_MAX_S)
-        if state["busy"]:
+        if blocked():
             return busy_error()
         state["busy"] = "flex test"
         try:
@@ -111,7 +118,7 @@ def build(meter, net_info, pickup=None):
     if pickup:
         @srv.route("POST", "/api/v1/pickup/selftest")
         async def pu_selftest(q, body):
-            if state["busy"]:
+            if blocked():
                 return busy_error()
             state["busy"] = "pickup self-test"
             try:
@@ -132,7 +139,7 @@ def build(meter, net_info, pickup=None):
                 raise ValueError("load must be none, 1k or 10k")
             if not 1 <= timeout_s <= CAPTURE_MAX_S:
                 raise ValueError("timeout_s must be 1 to %d" % CAPTURE_MAX_S)
-            if state["busy"]:
+            if blocked():
                 return busy_error()
             state["busy"] = "pickup capture"
             try:
@@ -155,9 +162,47 @@ def build(meter, net_info, pickup=None):
 
     @srv.route("POST", "/api/v1/calibrate/zero")
     async def zero(q, body):
-        if state["busy"]:
+        if blocked():
             return busy_error()
         lead = await meter.calibrate_zero()
         return 200, {"ok": True, "lead_ohms": round(lead, 3)}
+
+    if cdi:
+        def cdi_reply(s):
+            s["ok"] = True
+            return 200, s
+
+        @srv.route("GET", "/api/v1/cdi/status")
+        async def cdi_status(q, body):
+            cdi.touch()                     # the app's poll is the dead-man signal
+            return cdi_reply(cdi.status())
+
+        @srv.route("POST", "/api/v1/cdi/arm")
+        async def cdi_arm(q, body):
+            if state["busy"]:
+                return busy_error()
+            try:
+                return cdi_reply(cdi.arm())
+            except Exception as e:      # ArmError: weld check or sense lines
+                return 409, {"ok": False, "error": "arm failed: %s" % e}
+
+        @srv.route("POST", "/api/v1/cdi/run")
+        async def cdi_run(q, body):
+            if not cdi.armed:
+                return 409, {"ok": False, "error": "not armed"}
+            if cdi.running:
+                return 409, {"ok": False, "error": "a run is already going"}
+            return cdi_reply(cdi.start_run(
+                int(q.get("rpm", "600")), int(q.get("pos_us", "500")), int(q.get("gap_us", "200")),
+                int(q.get("neg_us", "300")), float(q.get("v_pos", "2")), float(q.get("v_neg", "1")),
+                q.get("source", "470"), int(q.get("seconds", "10"))))
+
+        @srv.route("POST", "/api/v1/cdi/stop")
+        async def cdi_stop(q, body):
+            return cdi_reply(await cdi.stop())
+
+        @srv.route("POST", "/api/v1/cdi/disarm")
+        async def cdi_disarm(q, body):
+            return cdi_reply(await cdi.disarm())
 
     return srv

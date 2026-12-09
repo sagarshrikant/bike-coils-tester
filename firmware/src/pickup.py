@@ -6,6 +6,7 @@ from array import array
 
 import pumath
 import rmath
+import wdog
 from hw_pins import PU_LOADS, PU_RANGES, PU_TEST, PU_VBIAS
 
 SETTLE_MS = 20             # after a range or test-drive change
@@ -158,6 +159,8 @@ class PickupInput:
             ring_t[k % pre] = t
             ring_r[k % pre] = raw
             k += 1
+            if not k & 1023:
+                wdog.feed()                           # the wait can be longer than the watchdog timeout
             if _ticks_diff(t, t_start) > timeout_ms * 1000:
                 return [], [], base
         kept = min(k, pre)

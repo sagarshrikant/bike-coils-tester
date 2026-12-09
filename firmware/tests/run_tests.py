@@ -982,6 +982,174 @@ def test_flexstats_flex_summary():
     assert flexstats.flex_summary([("open", None)] * 3)["verdict"] == "fail"
 
 
+# ---------------------------------------------------------------- CDI spark-test session (Stage 7) and web app
+import cdi  # noqa: E402
+
+
+def make_cdi():
+    asim, a = make_arm()
+    tsim = TGSim()
+    tg = trigger.TriggerGenerator(tsim.i2c, tsim.exps, tsim.pa, tsim.pb, a)
+    now = [0]
+    cdi._ticks_ms = lambda: now[0]
+    started = []
+    s = cdi.CdiSession(a, tg, readback=lambda: {"v_armed": 12.0}, wdt_start=lambda: started.append(1),
+                       wdt_feed=lambda: None)
+    return asim, s, now, started
+
+
+def test_cdi_session_arm_run_stop_disarm():
+    asim, s, now, started = make_cdi()
+
+    async def go():
+        st = s.arm()
+        assert st["armed"] and started and st["readback"]["v_armed"] == 12.0, st
+        s.start_run(6000, 500, 200, 300, 2.0, 1.0, "470", 1)
+        st = s.status()
+        assert st["running"] and "readback" not in st and st["run_params"]["rpm"] == 6000, st
+        await s.task
+        assert s.last_run["status"] in ("done", "late") and s.last_run["events"] >= 90, s.last_run
+        assert not s._tg.enabled                                  # output disabled after each run
+        s.start_run(600, 500, 0, 0, 2.0, 0.0, "470", 30)
+        await asyncio.sleep(0)
+        await s.stop()
+        assert s.last_run["status"] == "stopped", s.last_run
+        st = await s.disarm()
+        assert not st["armed"] and st["last_disarm"] == "user" and not asim.pwr_v and not asim.rly_v, st
+
+    asyncio.run(go())
+
+
+def test_cdi_session_refuses_bad_runs():
+    asim, s, now, started = make_cdi()
+    for args in [(600, 500, 200, 300, 2.0, 1.0)]:
+        try:
+            s.start_run(*args)
+        except cdi.CdiError:
+            pass
+        else:
+            raise AssertionError("run while not armed")
+    s.arm()
+    for bad in [dict(v_pos=9.0), dict(seconds=60), dict(rpm=0)]:
+        kw = dict(rpm=600, pos_us=500, gap_us=200, neg_us=300, v_pos=2.0, v_neg=1.0)
+        kw.update(bad)
+        try:
+            s.start_run(**kw)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("accepted %s" % bad)
+    assert not s.running
+    asyncio.run(s.disarm())
+
+
+def test_cdi_dead_man_rail_drop_and_idle_disarm():
+    asim, s, now, started = make_cdi()
+
+    async def go():
+        s.arm()
+        now[0] += (cdi.DEADMAN_S + 1) * 1000                      # no status poll from the app
+        await s.supervise_once()
+        assert not s.armed and "app lost" in s.last_disarm, s.last_disarm
+
+        s.arm()
+        asim.pwr_v = 0                                            # ARM switch off / E-STOP: the rail drops
+        await s.supervise_once()
+        assert not s.armed and "rail dropped" in s.last_disarm, s.last_disarm
+
+        s.arm()
+        for _ in range(cdi.IDLE_S + 2):                           # polled every second, but nothing run
+            now[0] += 1000
+            s.touch()
+            await s.supervise_once()
+        assert not s.armed and "idle" in s.last_disarm, s.last_disarm
+
+    asyncio.run(go())
+
+
+def test_api_cdi_routes_and_guard():
+    asim, s, now, started = make_cdi()
+    with tempfile.TemporaryDirectory() as d:
+        _, m = make_meter(150, d)
+        srv = app.build(m, {"mode": "ap", "ip": "x"}, None, s)
+
+        async def go():
+            info = json.loads((await srv.dispatch("GET", "/api/v1/info"))[2])
+            assert "cdi" in info["features"], info
+            st, _, b = await srv.dispatch("POST", "/api/v1/cdi/run")
+            assert st == 409, b
+            st, _, b = await srv.dispatch("POST", "/api/v1/cdi/arm")
+            r = json.loads(b)
+            assert st == 200 and r["ok"] and r["armed"], r
+            st, _, b = await srv.dispatch("GET", "/api/v1/resistance")
+            assert st == 409 and "disarm" in json.loads(b)["error"], b    # no other test while armed
+            st, _, b = await srv.dispatch("POST", "/api/v1/cdi/run?rpm=600&v_pos=9")
+            assert st == 400, b
+            st, _, b = await srv.dispatch("POST", "/api/v1/cdi/run?rpm=3000&seconds=1")
+            r = json.loads(b)
+            assert st == 200 and r["running"], r
+            st, _, b = await srv.dispatch("POST", "/api/v1/cdi/run")
+            assert st == 409, b
+            await s.task
+            r = json.loads((await srv.dispatch("GET", "/api/v1/cdi/status"))[2])
+            assert r["ok"] and r["last_run"]["events"] >= 45 and r["armed"], r
+            r = json.loads((await srv.dispatch("POST", "/api/v1/cdi/disarm"))[2])
+            assert r["ok"] and not r["armed"], r
+            assert (await srv.dispatch("GET", "/api/v1/resistance"))[0] == 200
+
+        asyncio.run(go())
+
+
+def test_static_web_app_files():
+    with tempfile.TemporaryDirectory() as d:
+        www = os.path.join(d, "www")
+        os.mkdir(www)
+        os.mkdir(os.path.join(www, "sub"))
+        page = b"<!doctype html><h1>SPARKBENCH</h1>"
+        js = ("// " + "x" * 3000 + "\n").encode()                  # more than one CHUNK
+        with open(os.path.join(www, "index.html"), "wb") as f:
+            f.write(page)
+        with open(os.path.join(www, "app.js"), "wb") as f:
+            f.write(js)
+        _, m = make_meter(150, d)
+        srv = app.build(m, {"mode": "ap", "ip": "127.0.0.1"}, static_dir=www)
+
+        st, ct, p = run(srv.dispatch("GET", "/"))
+        assert st == 200 and ct.startswith("text/html") and p[0] == "file" and p[2] == len(page), (st, ct, p)
+        assert run(srv.dispatch("GET", "/app.js"))[1] == "application/javascript"
+        for bad in ("/missing.js", "/../run_tests.py", "/sub"):
+            assert run(srv.dispatch("GET", bad))[0] == 404, bad
+        assert run(srv.dispatch("GET", "/api/v1/info"))[0] == 200           # routes still win
+
+        async def fetch(path):
+            server = await srv.serve("127.0.0.1", 0)
+            port = server.sockets[0].getsockname()[1]
+            reader, writer = await asyncio.open_connection("127.0.0.1", port)
+            writer.write(("GET %s HTTP/1.1\r\nHost: x\r\n\r\n" % path).encode())
+            await writer.drain()
+            raw = await reader.read()
+            writer.close()
+            server.close()
+            await server.wait_closed()
+            return raw
+
+        head, _, body = run(fetch("/app.js")).partition(b"\r\n\r\n")
+        assert head.startswith(b"HTTP/1.1 200 OK") and body == js, head
+
+
+def test_web_app_files_exist():
+    """firmware/src/www: every script and stylesheet the page loads is there."""
+    import re
+    www = os.path.join(HERE, "..", "src", "www")
+    with open(os.path.join(www, "index.html")) as f:
+        html = f.read()
+    refs = re.findall(r'(?:src|href)="([^"#:]+)"', html)
+    assert refs, "index.html loads nothing"
+    for ref in refs:
+        assert os.path.isfile(os.path.join(www, ref)), ref
+
+
+
 def main():
     tests = [(n, f) for n, f in globals().items() if n.startswith("test_") and callable(f)]
     failed = 0

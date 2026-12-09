@@ -48,8 +48,11 @@ class TriggerGenerator:
         self._w(TG_EN, 0)
         for spec in TG_IMP.values():
             self._w(spec, 0)
-        self._dac(TG_DAC_P_ADDR, 0)
-        self._dac(TG_DAC_N_ADDR, 0)
+        try:
+            self._dac(TG_DAC_P_ADDR, 0)
+            self._dac(TG_DAC_N_ADDR, 0)
+        except OSError:              # no 12 V: the DACs (3V3_P side) are unpowered, so already at 0 V
+            pass
         self.enabled = False
         self.source = None
         self.v_pos = 0.0

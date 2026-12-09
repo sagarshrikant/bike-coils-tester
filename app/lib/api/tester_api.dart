@@ -68,5 +68,22 @@ class TesterApi {
   Future<FlexResult> flexTest({int seconds = 40}) async => FlexResult.fromJson(await _call(
       'POST', '/api/v1/resistance/flex', {'seconds': '$seconds'}, Duration(seconds: seconds + 15)));
 
+  /// CDI spark-test session (fw 0.3.0). The garage UI is the Pico-served web app; these calls are for
+  /// engineering use. While armed, poll [cdiStatus] at least every 5 s or the tester disarms (dead-man).
+  Future<Map<String, dynamic>> cdiStatus() => _call('GET', '/api/v1/cdi/status');
+
+  Future<Map<String, dynamic>> cdiArm() => _call('POST', '/api/v1/cdi/arm', null, const Duration(seconds: 10));
+
+  Future<Map<String, dynamic>> cdiRun({int rpm = 600, int posUs = 500, int gapUs = 200, int negUs = 300,
+          double vPos = 2, double vNeg = 1, String source = '470', int seconds = 10}) =>
+      _call('POST', '/api/v1/cdi/run', {
+        'rpm': '$rpm', 'pos_us': '$posUs', 'gap_us': '$gapUs', 'neg_us': '$negUs',
+        'v_pos': '$vPos', 'v_neg': '$vNeg', 'source': source, 'seconds': '$seconds',
+      });
+
+  Future<Map<String, dynamic>> cdiStop() => _call('POST', '/api/v1/cdi/stop');
+
+  Future<Map<String, dynamic>> cdiDisarm() => _call('POST', '/api/v1/cdi/disarm', null, const Duration(seconds: 10));
+
   void close() => _client.close();
 }

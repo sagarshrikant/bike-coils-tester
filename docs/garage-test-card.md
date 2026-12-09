@@ -9,19 +9,19 @@ Golden references (2026-12-07/08): pickup 497.6 Ω, flex spread 0.30 %, hand fli
 - [ ] JP2 open. J3/J4/J5 empty unless doing section 3.
 - [ ] Power the Pico (USB charger or power bank). LED blinks, then steady = server up.
 - [ ] Phone or laptop on Wi-Fi **CoilTester** (password `coiltest123`), within about 30 cm (Rev A antenna).
-- [ ] App connects to `192.168.4.1`. Resistance screen with J6 open shows **open**.
+- [ ] Phone browser: **`http://192.168.4.1`** (the web app is on the Pico, no install). Header shows **Connected**.
+- [ ] Engineer details: Settings → Engineer mode. The Flutter app is for development only.
 
 ## 1. Pickup coil: resistance (P1) and flex (P2), coil on J6
 
-Pickup unplugged from the bike, connector cleaned.
+Web app → **Pickup coil** (steps 1-4 there). Pickup unplugged from the bike, connector cleaned.
 
 | Step | Do | Pass |
 |---|---|---|
-| 1 | Self-test (resistance screen) | ok |
-| 2 | Coil on J6, read resistance | 80–500 Ω and within ±10 % of the same model's good unit (golden: 497.6 Ω). 0–5 Ω = short, open = broken |
-| 3 | Pickup screen, flex test 40 s: bend the lead at the coil body, along the wire, at the connector | PASS: spread < 2 %, 0 events |
+| 1 | Wire check: coil on J6 | GOOD: 50–1000 Ω, or within ±15 % of the saved known-good one (golden: 497.6 Ω). Open = broken, < 5 Ω = shorted |
+| 2 | Bend test 30 s: bend the lead at the coil body, along the wire, at the connector | GOOD: spread < 2 %, no break |
 
-Failing step 3 with a good step 2 = intermittent wire or connector (the most common field fault).
+Failing step 2 with a good step 1 = intermittent wire or connector (the most common field fault).
 
 ## 2. Pickup coil: voltage curve (P4, P6), coil on J7
 
@@ -29,17 +29,18 @@ J7 is for pickup coils only: never a CDI output or an ignition coil.
 
 | Step | Do | Pass |
 |---|---|---|
-| 1 | J7 **empty**, pickup screen, Run self-test | READY (errors about 6 / 1.4 / 0.5 %). FAULT: clean flux around J7/D401, check J7 ≈ 169 kΩ unpowered |
-| 2 | Coil on J7, range auto, no load, Capture, flick a steel tab or magnet past the tip (flick again when asked) | a clear pulse, peaks well above 0.5 V, **same polarity order as the good unit** (golden: positive first) |
-| 3 | P6: pendulum pass, fixed ±5 V, 3 passes each: no load, 10 kΩ, 1 kΩ | 1 kΩ peak drops < 30 % against no load |
+| 3 | J7 **empty**, "Check the tester" | READY (errors about 6 / 1.4 / 0.5 %). FAULT: clean flux around J7/D401, check J7 ≈ 169 kΩ unpowered |
+| 4 | Coil on J7, Start, swipe a steel tip or magnet past the face (again when asked) | GOOD: a pulse of at least 0.3 V, **same polarity order as the known-good one** (golden: positive first) |
+| P6 | Engineer mode: range ±5 V and the load selector; pendulum, 3 passes each: no load, 10 kΩ, 1 kΩ | 1 kΩ peak drops < 30 % against no load |
 
 Hand flicks vary by 2× or more: judge shape and polarity by hand, amplitude only with the pendulum (or the rig).
 No pulse at all with a good resistance: magnet or air gap problem, or the tip is damaged.
 
 ## 3. DC-CDI + ignition coil spark test (Stage 7, first time)
 
-**Not yet run on Rev A.** Needs the app's spark test (being added) so the Pico runs on a power bank over Wi-Fi:
-**no USB to a laptop while the CDI is powered** (safety rule 5).
+**Not yet run on Rev A.** Web app → **DC-CDI + ignition coil** (it walks through the steps below). The Pico runs from a
+power bank or charger: **no USB to a laptop while the CDI is powered** (safety rule 5). Keep the phone awake and near:
+if the app loses contact for 5 s the tester switches the CDI power off. The red **STOP** bar stops everything.
 
 Needs: ignition coil (e.g. GY6), spark plug + cap or adjustable gap, in a closed non-conductive box ≥ 30 cm from the board,
 phone and laptop; 12 V supply with current limit 1–2 A (or battery + 5 A fuse); 10 kΩ / 5 W discharge resistor.
@@ -52,15 +53,16 @@ Wiring, everything **off**:
 
 | Step | Do | Pass |
 |---|---|---|
-| 1 | Supply on, ARM switch on, app: arm | weld check ok, ARMED shown, current < 0.5 A idle |
-| 2 | Spark test 600 RPM, biphasic 500 / 200 / 300 µs, +2 V / −1 V, 10 s | regular spark in the box |
-| 3 | No spark: raise +V in 1 V steps up to +5 V, then try swapping the polarity (−first) | spark; note the lowest +V that fires (C6) |
-| 4 | RPM steps 1000, 3000, 6000, 10 s each | spark at every step, no misses heard or seen |
-| 5 | Disarm, supply off, wait 30 s, discharge the CDI output with the 10 kΩ / 5 W before touching | — |
+| 1 | Supply on, ARM switch on, app: "Switch on the CDI power" | red HIGH VOLTAGE bar, current < 0.5 A idle |
+| 2 | App runs 600 RPM, gentle trigger (+2 / −1 V, 500 / 200 / 300 µs), 8 s; answer what you see | regular spark in the box |
+| 3 | No spark: the app steps the trigger up (+3.5 V, +6 V, then negative-only) | spark; needing more than gentle = CHECK (C6) |
+| 4 | App runs 1500, 3000, 6000 RPM, 8 s each | steady spark at every step |
+| 5 | The app switches off at the result. Supply off, wait 30 s, discharge the CDI output with the 10 kΩ / 5 W before touching | — |
 
 Compare a suspect CDI with the golden one on the same coil and the same settings: no spark where the golden sparks = CDI fault.
 A suspect coil: swap it into the golden CDI's setup; no spark (or weak, yellow) = coil fault.
 
 ## Record
 
-For each unit: date, bike/model, part, readings, PASS/FAIL. Keep the golden unit's numbers as the reference.
+The app saves each result on the phone (Saved results → Show as text to copy). Test a known-good pickup first and press
+"Save as known-good pickup": later pickups are compared with it.

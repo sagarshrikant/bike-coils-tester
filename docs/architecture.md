@@ -57,13 +57,20 @@ Flutter **web** build can call it.
 
 | Method | Path | Response |
 |---|---|---|
-| GET | `/api/v1/info` | `{device, fw_version, ip, mode, uptime_s, lead_ohms, features}`; `features` lists `resistance`, `flex`, `pickup` |
+| GET | `/api/v1/info` | `{device, fw_version, ip, mode, uptime_s, lead_ohms, features}`; `features` lists `resistance`, `flex`, `pickup`, `cdi` |
 | GET | `/api/v1/resistance?range=auto\|1k\|10k` | Resistance result (below) |
 | POST | `/api/v1/calibrate/zero` | Measures with clips shorted, stores the lead offset → `{ok, lead_ohms}` |
 | POST | `/api/v1/resistance/flex?seconds=40` | P2: CH-R2 reads over and over for 1–120 s while the lead is flexed (the request takes that long) → flex result (below) |
 | POST | `/api/v1/pickup/selftest` | CH-PU self-test, **J7 open** → `{ok, pass, v_bias, results{100,20,5}}`; stores the per-range gain used by captures |
 | POST | `/api/v1/pickup/capture?range=100\|20\|5&load=none\|10k\|1k&timeout_s=15` | P4/P6: waits up to `timeout_s` (1–30) for one pulse on J7 → capture result (below) |
-| GET | `/` | Small HTML page for a quick check from any browser |
+| GET | `/api/v1/cdi/status` | CDI spark-test session → `{ok, armed, running, run_id, last_run, last_disarm, run_params, sense{mid_live, armed_live}, readback?}`. **Polling it is the dead-man signal**: while armed, no poll for 5 s disarms. `readback` (JM2: `v_out`, `v_amp_pos`, `v_amp_neg`, `v_armed`) only while armed and not running |
+| POST | `/api/v1/cdi/arm` | Weld check, K1, Q2 (power-arm.md); starts the hardware watchdog → status, or 409 `arm failed: …` |
+| POST | `/api/v1/cdi/run?rpm=600&pos_us=500&gap_us=200&neg_us=300&v_pos=2&v_neg=1&source=470&seconds=10` | Starts a trigger run in the background (1–30 s, limits in tgmath) → status; the result appears in `last_run` `{id, status: done\|late\|stopped\|disarmed\|error, events, period_us, late_max_us, shape, rpm}` with `id` = the `run_id` returned here |
+| POST | `/api/v1/cdi/stop` | Stops the run, stays armed → status |
+| POST | `/api/v1/cdi/disarm` | Stops, all trigger outputs safe, Q2 then K1 off → status |
+| GET | `/` and other paths | The web app from `firmware/src/www` (static files; no route = file). Without `www` on the Pico: a small HTML page |
+
+While the CDI session is armed every other measurement route answers 409 (`disarm first`). The firmware also disarms on its own when the rail drops (ARM switch, E-STOP) and after 120 s armed without a run.
 
 Resistance result:
 
