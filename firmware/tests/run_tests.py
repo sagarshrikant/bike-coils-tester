@@ -595,6 +595,34 @@ def test_pickup_capture_pulse():
     assert r["status"] == "no_signal", r
 
 
+def test_lobe_tracker_and_j7_log():
+    tr = pumath.LobeTracker(10, 5)
+    for t, d in enumerate([0, 3, 12, 30, 20, 4, 0, -11, -25, -2, 0, 15]):
+        tr.feed(t, d)
+    lobes = tr.finish(20)
+    assert lobes == [(2, 3, 30, 3), (7, 2, -25, 8), (11, 9, 15, 11)], lobes
+    pickup._ticks_us = fake_clock()                           # 10 us per sample
+
+    def rig(i):                                               # one pulse every 2000 samples (20 ms): +5 V, gap, -4 V
+        k = i % 2000
+        if 100 <= k < 200:
+            return 5.0
+        if 250 <= k < 350:
+            return -4.0
+        return 0.0
+    sim, pu = make_pu()
+    pu.set_range("20")
+    sim.signal = rig
+    r = pu.log_lobes(seconds=1, thr_v=0.5)
+    lobes = r["lobes"]
+    assert r["status"] == "ok" and not r["clipped"] and 95 <= len(lobes) <= 101, (len(lobes), r["clipped"])
+    pos = [x for x in lobes if x[2] > 0]
+    neg = [x for x in lobes if x[2] < 0]
+    assert all(abs(x[2] - 5.0) < 0.3 for x in pos) and all(abs(x[2] + 4.0) < 0.3 for x in neg), lobes[:4]
+    assert all(900 <= x[1] <= 1100 for x in lobes), lobes[:4]
+    assert 19.5 <= pos[1][0] - pos[0][0] <= 20.5, pos[:2]      # period in ms
+
+
 def test_decimate_minmax_keeps_peaks():
     t = list(range(0, 20000, 10))
     v = [0.0] * len(t)

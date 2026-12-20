@@ -200,6 +200,9 @@
           try { const r = await api('POST', '/api/v1/calibrate/zero', 10000); b.textContent = 'Stored: ' + r.lead_ohms + ' Ω'; }
           catch (err) { b.textContent = L.plainError(err.message); }
         }, 'secondary')) : null,
+      prefs.engineer ? h('div', { class: 'card' }, h('h2', null, 'J7 signal log'),
+        h('p', { class: 'muted' }, 'Records every pulse on J7 for 30 s (peaks, lengths, times), e.g. a spinning pickup rig.'),
+        btn('Open', () => j7Log(), 'secondary')) : null,
       h('div', { class: 'card' }, h('h2', null, 'Tester'),
         info ? h('p', { class: 'muted' }, 'Firmware ' + info.fw_version + ' · ' + info.ip + ' · up ' + info.uptime_s + ' s')
           : h('p', { class: 'muted' }, 'Not connected')));
@@ -366,6 +369,46 @@
     g.beginPath(); g.moveTo(X(t[0]), Y(v[0]));
     for (let i = 1; i < t.length; i++) g.lineTo(X(t[i]), Y(v[i]));
     g.stroke();
+  }
+
+  // engineer: every lobe on J7 for 30 s, as text to copy (CDI trigger threshold with a pickup rig)
+  function j7Log(res, err, rng) {
+    rng = rng || '20';
+    const sel = h('select', null, ...[['5', '±5 V'], ['20', '±20 V'], ['100', '±100 V']].map(([k, l]) =>
+      h('option', { value: k, selected: k === rng }, l)));
+    const parts = [...page('ENGINEER', 'J7 signal log'),
+      h('div', { class: 'card' }, h('ol', { class: 'do' },
+        h('li', null, 'Only the pickup on J7: nothing else connected to it.'),
+        h('li', null, 'Press Start, then spin: start slow and speed up evenly over the 30 s.'))),
+      h('label', { class: 'field' }, h('span', null, 'Range'), sel),
+      err ? errorBox(err) : null];
+    let canvas = null;
+    if (res) {
+      const lobes = res.lobes || [];
+      const pos = lobes.filter(x => x[2] > 0).map(x => x[2]), neg = lobes.filter(x => x[2] < 0).map(x => x[2]);
+      const text = '# J7 log fw ' + (info ? info.fw_version : '?') + ' range ' + res.range + ' thr ' + res.thr_v + ' V, ' + res.rate_hz +
+        ' samples/s, clipped ' + res.clipped + ', dropped ' + res.dropped + '\n# t_ms,dur_us,peak_v,t_peak_ms\n' + lobes.map(x => x.join(',')).join('\n');
+      const out = h('textarea', { class: 'export', readonly: true });
+      out.value = text;
+      canvas = h('canvas', { class: 'wave' });
+      parts.push(h('div', { class: 'card' },
+        h('p', null, lobes.length + ' half-pulses · max +' + (pos.length ? Math.max(...pos).toFixed(2) : '0') + ' V · max −' +
+          (neg.length ? Math.abs(Math.min(...neg)).toFixed(2) : '0') + ' V' + (res.clipped ? ' · CLIPPED: use a higher range' : '')),
+        canvas, h('p', { class: 'muted' }, 'Copy all the text below and send it to the engineer.'), out,
+        btn('Select all text', () => { out.focus(); out.select(); out.setSelectionRange(0, out.value.length); }, 'secondary')));
+    }
+    parts.push(btn(res ? 'Log again' : 'Start (30 s)', async () => {
+      const r = sel.value;
+      render(...page('ENGINEER', 'J7 signal log'), busyCard('Recording J7… spin the rig now', 30));
+      try { j7Log(await api('POST', '/api/v1/pickup/log?range=' + r + '&seconds=30&thr_v=0.3', 60000), null, r); }
+      catch (e) { j7Log(null, e, r); }
+    }), h('button', { class: 'link', onclick: settings }, 'Back to settings'));
+    render(...parts);
+    if (canvas) {                                  // one stem per half-pulse: peak against time
+      const t = [], v = [];
+      for (const x of res.lobes) { const tu = x[3] * 1000; t.push(tu, tu, tu); v.push(0, x[2], 0); }
+      if (t.length) drawWave(canvas, { wave: { t_us: t, v } });
+    }
   }
 
   // ---------------------------------------------------------------- DC-CDI + coil spark test

@@ -181,6 +181,41 @@ class PickupInput:
             times[i] = _ticks_diff(times[i], t0)
         return times, rawv, base
 
+    def log_lobes(self, seconds=30, thr_v=0.3, max_lobes=3000):
+        """Record every lobe on J7 for a number of seconds (current range): start, length and peak of each
+        excursion beyond thr_v (input volts). For finding a CDI trigger threshold with a spinning pickup rig."""
+        gc.collect()
+        base = self.read_node(32)
+        scale = pumath.ratio(PU_RANGES[self.range][3]) * self.gain[self.range]
+        counts_per_v = scale * pumath.ADC_FULL / pumath.ADC_VREF          # ADC counts per input volt
+        base_raw = int(base * pumath.ADC_FULL / pumath.ADC_VREF)
+        tr = pumath.LobeTracker(thr_v * counts_per_v, 0.5 * thr_v * counts_per_v, max_lobes)
+        lo = int(CLIP_NODE_V / pumath.ADC_VREF * pumath.ADC_FULL)
+        hi = pumath.ADC_FULL - lo
+        rmin = rmax = base_raw
+        read = self._adc.read_u16
+        feed = tr.feed
+        t0 = _ticks_us()
+        end_us = seconds * 1000000
+        n = 0
+        t = 0
+        while t < end_us:
+            raw = read()
+            t = _ticks_diff(_ticks_us(), t0)
+            feed(t, raw - base_raw)
+            if raw < rmin:
+                rmin = raw
+            elif raw > rmax:
+                rmax = raw
+            n += 1
+            if not n & 1023:
+                wdog.feed()
+        tr.finish(t)
+        return {"status": "ok", "range": self.range, "full_scale_v": round(pumath.full_scale(PU_RANGES[self.range][3]), 2),
+                "seconds": seconds, "thr_v": thr_v, "rate_hz": round(n * 1e6 / t) if t else None,
+                "clipped": rmin < lo or rmax > hi, "dropped": tr.dropped,
+                "lobes": [[round(a / 1000, 2), b, round(c / counts_per_v, 3), round(d / 1000, 2)] for a, b, c, d in tr.lobes]}
+
     def capture_pulse(self, keep_samples=False, **kw):
         """One capture on the current range, as terminal volts relative to the rest level, analysed.
 

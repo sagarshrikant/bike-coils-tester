@@ -5,7 +5,7 @@ import flexstats
 import pumath
 from httpd import Server
 
-FW_VERSION = "0.3.3"
+FW_VERSION = "0.3.4"
 
 INDEX_HTML = """<!doctype html><meta name=viewport content="width=device-width">
 <title>Coil Tester</title><body style="font-family:sans-serif;max-width:30em;margin:1em auto;padding:0 1em">
@@ -30,6 +30,7 @@ FLEX_MAX_S = 120
 FLEX_STEP_PCT = 1.0        # a reading more than this far from the baseline is reported as an event
 FLEX_MAX_EVENTS = 50
 CAPTURE_MAX_S = 30
+LOG_MAX_S = 60
 WAVE_POINTS = 400          # points sent to the app per capture (min / max per bucket, peaks kept)
 
 
@@ -158,6 +159,26 @@ def build(meter, net_info, pickup=None, cdi=None, static_dir=None):
                     res[k] = _r(res[k], 3)
             res.update({"ok": True, "load": load, "self_tested": state["pickup_self_test"],
                         "wave": {"t_us": list(t_out), "v": [round(x, 3) for x in v_out]}})
+            return 200, res
+
+        @srv.route("POST", "/api/v1/pickup/log")
+        async def pu_log(q, body):
+            rng = q.get("range", "20")
+            seconds = int(q.get("seconds", "30"))
+            thr_v = float(q.get("thr_v", "0.3"))
+            if not 1 <= seconds <= LOG_MAX_S:
+                raise ValueError("seconds must be 1 to %d" % LOG_MAX_S)
+            if not 0.05 <= thr_v <= 20:
+                raise ValueError("thr_v must be 0.05 to 20")
+            if blocked():
+                return busy_error()
+            state["busy"] = "pickup log"
+            try:
+                pickup.set_range(rng)
+                res = pickup.log_lobes(seconds, thr_v)
+            finally:
+                state["busy"] = None
+            res["ok"] = True
             return 200, res
 
     @srv.route("POST", "/api/v1/calibrate/zero")

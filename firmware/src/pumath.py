@@ -100,3 +100,49 @@ def decimate_minmax(times_us, v, n_out=400):
             t_out.append(times_us[i])
             v_out.append(v[i])
     return t_out, v_out
+
+
+class LobeTracker:
+    """Splits a stream of samples into lobes: each excursion beyond +-thr_on until it falls back inside +-thr_off.
+
+    feed(t, d): t in microseconds, d in any unit (ADC counts above the rest level). Each finished lobe is stored as
+    (t_start, duration, signed peak, t_peak). Used by the 30 s J7 log; pairing lobes into pulses is left to the reader."""
+    def __init__(self, thr_on, thr_off, max_lobes=3000):
+        self.thr_on = thr_on
+        self.thr_off = thr_off
+        self.max_lobes = max_lobes
+        self.lobes = []
+        self.dropped = 0
+        self._sign = 0
+        self._t0 = 0
+        self._peak = 0
+        self._tp = 0
+
+    def feed(self, t, d):
+        s = self._sign
+        if not s:
+            if d > self.thr_on:
+                s = 1
+            elif d < -self.thr_on:
+                s = -1
+            else:
+                return
+            self._sign, self._t0, self._peak, self._tp = s, t, s * d, t
+            return
+        a = s * d
+        if a > self._peak:
+            self._peak, self._tp = a, t
+        elif a < self.thr_off:
+            self._close(t)
+
+    def _close(self, t):
+        if len(self.lobes) < self.max_lobes:
+            self.lobes.append((self._t0, t - self._t0, self._sign * self._peak, self._tp))
+        else:
+            self.dropped += 1
+        self._sign = 0
+
+    def finish(self, t):
+        if self._sign:
+            self._close(t)
+        return self.lobes
