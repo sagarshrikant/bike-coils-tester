@@ -284,3 +284,5 @@ First pickup self-test from the app (fw 0.2.0, J7 open, 1 kΩ on J6): **FAULT**,
   apart, then a − lobe about 17 ms later (−3.6 to −4.8 V). Peaks rose from about 1.5 V (185 ms per turn) to about ±4 V (120–130 ms per
   turn, about 460–500 RPM). If the CDI sparks at that speed, the threshold is about 4 V and the difference from CH-TG is the lobe width
   and shape, not only the amplitude. fw 0.3.5: free trigger pattern (`pattern=p3500,g500,...`) to replay the rig shape.
+- Confirmed by the user: the Splendor CDI **sparks from the rig at that speed** (about 460–500 RPM, about ±4 V lobes). So its threshold is
+  at most about 4 V; next: replay the rig pattern with fw 0.3.5.
