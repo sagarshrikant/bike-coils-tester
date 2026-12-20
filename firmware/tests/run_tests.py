@@ -614,7 +614,9 @@ def test_lobe_tracker_and_j7_log():
     pu.set_range("20")
     sim.signal = rig
     r = pu.log_lobes(seconds=1, thr_v=0.5)
-    lobes = r["lobes"]
+    lines = r["csv"].split("\n")
+    assert lines[0] == "t_ms,dur_us,peak_v,t_peak_ms" and r["count"] == len(lines) - 1, lines[:2]
+    lobes = [[float(x) for x in ln.split(",")] for ln in lines[1:]]
     assert r["status"] == "ok" and not r["clipped"] and 95 <= len(lobes) <= 101, (len(lobes), r["clipped"])
     pos = [x for x in lobes if x[2] > 0]
     neg = [x for x in lobes if x[2] < 0]

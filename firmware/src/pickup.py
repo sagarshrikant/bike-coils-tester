@@ -181,7 +181,7 @@ class PickupInput:
             times[i] = _ticks_diff(times[i], t0)
         return times, rawv, base
 
-    def log_lobes(self, seconds=30, thr_v=0.3, max_lobes=3000):
+    def log_lobes(self, seconds=30, thr_v=0.3, max_lobes=2000):
         """Record every lobe on J7 for a number of seconds (current range): start, length and peak of each
         excursion beyond thr_v (input volts). For finding a CDI trigger threshold with a spinning pickup rig."""
         gc.collect()
@@ -210,11 +210,18 @@ class PickupInput:
             n += 1
             if not n & 1023:
                 wdog.feed()
-        tr.finish(t)
+        if tr._sign:
+            tr._close(t)
+        dropped = tr.dropped
+        rows = ["t_ms,dur_us,peak_v,t_peak_ms"]
+        for i in range(len(tr)):
+            a, b, c, d = tr.row(i)
+            rows.append("%.2f,%d,%.3f,%.2f" % (a / 1000, b, c / counts_per_v, d / 1000))
+        del tr
+        gc.collect()
         return {"status": "ok", "range": self.range, "full_scale_v": round(pumath.full_scale(PU_RANGES[self.range][3]), 2),
                 "seconds": seconds, "thr_v": thr_v, "rate_hz": round(n * 1e6 / t) if t else None,
-                "clipped": rmin < lo or rmax > hi, "dropped": tr.dropped,
-                "lobes": [[round(a / 1000, 2), b, round(c / counts_per_v, 3), round(d / 1000, 2)] for a, b, c, d in tr.lobes]}
+                "clipped": rmin < lo or rmax > hi, "dropped": dropped, "count": len(rows) - 1, "csv": "\n".join(rows)}
 
     def capture_pulse(self, keep_samples=False, **kw):
         """One capture on the current range, as terminal volts relative to the rest level, analysed.

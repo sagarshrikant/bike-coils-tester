@@ -1,4 +1,5 @@
 # Pure maths for CH-PU (pickup input). No hardware imports: runs on the host (firmware/tests).
+from array import array
 # Units: volts, ohms, microseconds. "node" = the divider node after the V_BIAS offset
 # (what the ADC sees); "input" = the voltage at the J7 terminals.
 
@@ -106,12 +107,13 @@ class LobeTracker:
     """Splits a stream of samples into lobes: each excursion beyond +-thr_on until it falls back inside +-thr_off.
 
     feed(t, d): t in microseconds, d in any unit (ADC counts above the rest level). Each finished lobe is stored as
-    (t_start, duration, signed peak, t_peak). Used by the 30 s J7 log; pairing lobes into pulses is left to the reader."""
-    def __init__(self, thr_on, thr_off, max_lobes=3000):
+    (t_start, duration, signed peak, t_peak) in compact int arrays (the Pico heap is small). Used by the 30 s J7 log;
+    pairing lobes into pulses is left to the reader."""
+    def __init__(self, thr_on, thr_off, max_lobes=2000):
         self.thr_on = thr_on
         self.thr_off = thr_off
         self.max_lobes = max_lobes
-        self.lobes = []
+        self._cols = [array("i"), array("i"), array("i"), array("i")]
         self.dropped = 0
         self._sign = 0
         self._t0 = 0
@@ -136,13 +138,25 @@ class LobeTracker:
             self._close(t)
 
     def _close(self, t):
-        if len(self.lobes) < self.max_lobes:
-            self.lobes.append((self._t0, t - self._t0, self._sign * self._peak, self._tp))
+        c = self._cols
+        if len(c[0]) < self.max_lobes:
+            c[0].append(int(self._t0))
+            c[1].append(int(t - self._t0))
+            c[2].append(int(self._sign * self._peak))
+            c[3].append(int(self._tp))
         else:
             self.dropped += 1
         self._sign = 0
 
+    def __len__(self):
+        return len(self._cols[0])
+
+    def row(self, i):
+        c = self._cols
+        return c[0][i], c[1][i], c[2][i], c[3][i]
+
     def finish(self, t):
+        """Close an open lobe; returns all lobes as a list of tuples (for small logs and the host tests)."""
         if self._sign:
             self._close(t)
-        return self.lobes
+        return [self.row(i) for i in range(len(self))]

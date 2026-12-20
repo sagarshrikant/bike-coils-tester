@@ -382,12 +382,12 @@
         h('li', null, 'Press Start, then spin: start slow and speed up evenly over the 30 s.'))),
       h('label', { class: 'field' }, h('span', null, 'Range'), sel),
       err ? errorBox(err) : null];
-    let canvas = null;
+    let canvas = null, lobes = [];
     if (res) {
-      const lobes = res.lobes || [];
+      lobes = (res.csv || '').split('\n').slice(1).filter(Boolean).map(l => l.split(',').map(Number));
       const pos = lobes.filter(x => x[2] > 0).map(x => x[2]), neg = lobes.filter(x => x[2] < 0).map(x => x[2]);
       const text = '# J7 log fw ' + (info ? info.fw_version : '?') + ' range ' + res.range + ' thr ' + res.thr_v + ' V, ' + res.rate_hz +
-        ' samples/s, clipped ' + res.clipped + ', dropped ' + res.dropped + '\n# t_ms,dur_us,peak_v,t_peak_ms\n' + lobes.map(x => x.join(',')).join('\n');
+        ' samples/s, clipped ' + res.clipped + ', dropped ' + res.dropped + '\n' + res.csv;
       const out = h('textarea', { class: 'export', readonly: true });
       out.value = text;
       canvas = h('canvas', { class: 'wave' });
@@ -406,7 +406,7 @@
     render(...parts);
     if (canvas) {                                  // one stem per half-pulse: peak against time
       const t = [], v = [];
-      for (const x of res.lobes) { const tu = x[3] * 1000; t.push(tu, tu, tu); v.push(0, x[2], 0); }
+      for (const x of lobes) { const tu = x[3] * 1000; t.push(tu, tu, tu); v.push(0, x[2], 0); }
       if (t.length) drawWave(canvas, { wave: { t_us: t, v } });
     }
   }
