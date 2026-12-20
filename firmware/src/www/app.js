@@ -50,7 +50,10 @@
       prefs.engineer && raw ? h('details', { class: 'raw' }, h('summary', null, 'Technical details'),
         h('pre', null, JSON.stringify(raw, null, 1))) : null);
   }
-  function errorBox(e) { return h('div', { class: 'error' }, L.plainError(e && e.message ? e.message : String(e))); }
+  function errorBox(e) {
+    const msg = e && e.message ? e.message : String(e);
+    return h('div', { class: 'error' }, L.plainError(msg), prefs.engineer ? h('pre', { class: 'muted' }, msg) : null);
+  }
   function busyCard(text, countdownS) {
     const cnt = countdownS ? h('div', { class: 'count' }, String(countdownS)) : null;
     const card = h('div', { class: 'card' }, h('div', { class: 'busy' }, h('div', { class: 'spin' }), h('div', { class: 'instr' }, text)), cnt);

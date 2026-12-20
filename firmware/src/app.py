@@ -5,7 +5,7 @@ import flexstats
 import pumath
 from httpd import Server
 
-FW_VERSION = "0.3.2"
+FW_VERSION = "0.3.3"
 
 INDEX_HTML = """<!doctype html><meta name=viewport content="width=device-width">
 <title>Coil Tester</title><body style="font-family:sans-serif;max-width:30em;margin:1em auto;padding:0 1em">

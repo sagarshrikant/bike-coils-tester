@@ -271,3 +271,6 @@ First pickup self-test from the app (fw 0.2.0, J7 open, 1 kΩ on J6): **FAULT**,
   (R_BL 4.7 kΩ drains them slowly, so the "live before arming" check fails), and they slow the rail's rise after K1 + Q2 close (the
   old fixed 100 ms check fails, disarms; the next try finds them precharged). fw 0.3.2: arm waits up to 6 s for the rail to drain and up to
   2 s for it to rise, feeding the watchdog, with a plain "wait 10 s" message. To be confirmed on the bench.
+- fw 0.3.2 did not fix it (still many tries). fw 0.3.3: found that an I2C error on MID_SENSE during arming left K1 and Q2 on while
+  the app showed disarmed (fixed: any arm failure switches both off); MID_SENSE reads retry I2C glitches; the weld check waits up to
+  300 ms for MID_SENSE, then holds 50 ms before judging ARM_SENSE; Engineer mode shows the raw error text. Next: the exact error.

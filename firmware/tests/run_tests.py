@@ -791,6 +791,32 @@ def test_arm_waits_for_a_charged_cdi_and_a_slow_rail():
     assert ("rly", 1) not in sim.log and ("pwr", 1) not in sim.log, sim.log
 
 
+def test_arm_switches_off_after_an_i2c_error():
+    sim = ArmSim()
+
+    def mid():
+        if sim.rly_v and sim.pwr_v:                     # the expander fails once both switches are on
+            raise OSError(5)
+        return sim.mid_read()
+    a = arm.Arm(sim.pwr, sim.rly, sim.sense_pin, mid)
+    try:
+        a.arm()
+        raise AssertionError("I2C error ignored")
+    except OSError:
+        pass
+    assert sim.pwr_v == 0 and sim.rly_v == 0, sim.log
+    flaky = [2]                                         # two glitches, then fine: the retry rides through
+
+    def mid2():
+        if flaky[0] and sim2.pwr_v:
+            flaky[0] -= 1
+            raise OSError(5)
+        return sim2.mid_read()
+    sim2 = ArmSim()
+    a = arm.Arm(sim2.pwr, sim2.rly, sim2.sense_pin, mid2)
+    assert a.arm()["armed_live"]
+
+
 def test_arm_detects_a_welded_relay_and_a_dead_q2():
     sim, a = make_arm(welded=True)
     try:

@@ -6,7 +6,8 @@ SETTLE_MS = 100            # K1 operate time plus margin
 RISE_MS = 2000             # a CDI on J3 has input capacitors: 12V_ARMED can take this long to come up (supply limit)
 RESIDUAL_MS = 6000         # after a disarm those capacitors keep 12V_ARMED up until R_BL (4.7 kOhm) drains them
 POLL_MS = 20
-WELD_MS = 50               # Q2 on time for the weld check
+WELD_MS = 300              # longest wait for MID_SENSE in the weld check
+WELD_HOLD_MS = 50          # then Q2 stays on this long before ARM_SENSE is judged
 DISCHARGE_MS = 1000        # the bleed resistor empties 12V_ARMED in about this time
 
 _sleep_ms = getattr(time, "sleep_ms", None) or (lambda ms: time.sleep(ms / 1000))
@@ -28,8 +29,17 @@ class Arm:
         self._pwr.value(0)
         self._rly.value(0)
 
+    def _mid_read(self):
+        for i in range(3):                 # MID_SENSE is on the I2C expander: retry a glitch (relay switching)
+            try:
+                return self._mid()
+            except OSError:
+                if i == 2:
+                    raise
+                _sleep_ms(2)
+
     def sense(self):
-        return {"mid_live": self._mid() == 0, "armed_live": self._arm.value() == 0}
+        return {"mid_live": self._mid_read() == 0, "armed_live": self._arm.value() == 0}
 
     def is_armed(self):
         return self._arm.value() == 0
@@ -48,12 +58,16 @@ class Arm:
             waited += POLL_MS
 
     def weld_check(self):
-        """K1 commanded open, Q2 on for 50 ms: MID_SENSE must go live, ARM_SENSE must stay dead."""
+        """K1 commanded open, Q2 on until MID_SENSE reads live (at most WELD_MS): ARM_SENSE must stay dead."""
         self._rly.value(0)
         self._pwr.value(1)
-        _sleep_ms(WELD_MS)
-        s = self.sense()
-        self._pwr.value(0)
+        try:
+            s, _ = self._wait(lambda s: s["mid_live"] or s["armed_live"], WELD_MS)
+            if s["mid_live"] and not s["armed_live"]:
+                _sleep_ms(WELD_HOLD_MS)       # a welded K1 into a CDI rail rises slower than MID: look again
+                s = self.sense()
+        finally:
+            self._pwr.value(0)
         _sleep_ms(DISCHARGE_MS if s["armed_live"] else 5)
         if s["armed_live"]:
             raise ArmError("weld check: ARM_SENSE live with K1 open (K1 welded?)")
@@ -62,6 +76,16 @@ class Arm:
         return s
 
     def arm(self):
+        """Weld check, then K1 and Q2. On any failure, including an I2C error, both are switched off again."""
+        try:
+            return self._arm_steps()
+        except Exception:
+            self._pwr.value(0)
+            _sleep_ms(20)
+            self._rly.value(0)
+            raise
+
+    def _arm_steps(self):
         s, dead = self._wait(lambda s: not s["mid_live"] and not s["armed_live"], RESIDUAL_MS)
         if not dead:
             if s["armed_live"] and not s["mid_live"]:
@@ -73,7 +97,6 @@ class Arm:
         self._pwr.value(1)                    # then Q2
         s, live = self._wait(lambda s: s["mid_live"] and s["armed_live"], RISE_MS)
         if not live:
-            self.disarm()
             raise ArmError("armed but the sense lines do not read live: %s" % s)
         return s
 
