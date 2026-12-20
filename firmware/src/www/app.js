@@ -500,7 +500,8 @@
 
     async function runOnce(p) {
       const s = await api('POST', '/api/v1/cdi/run?rpm=' + p.rpm + '&pos_us=' + p.pos_us + '&gap_us=' + p.gap_us + '&neg_us=' + p.neg_us +
-        '&v_pos=' + p.v_pos + '&v_neg=' + p.v_neg + '&source=' + (p.source || '470') + '&order=' + (p.order || 'pos') + '&seconds=' + p.seconds, 6000);
+        '&v_pos=' + p.v_pos + '&v_neg=' + p.v_neg + '&source=' + (p.source || '470') + '&order=' + (p.order || 'pos') + '&seconds=' + p.seconds +
+        (p.pattern ? '&pattern=' + p.pattern.split(/[\s,]+/).filter(Boolean).join(',') : ''), 6000);
       for (;;) {                                   // the 1 s dead-man poll also refreshes cdi
         await sleep(700);
         if (!cdi.armed) throw new Error('stopped');
@@ -566,14 +567,17 @@
         f('+ pulse µs', 'pos_us', prev.pos_us), f('gap µs', 'gap_us', prev.gap_us),
         f('− pulse µs', 'neg_us', prev.neg_us), f('Source Ω (100/470/2k2)', 'source', prev.source),
         f('+ amplitude V (0–8)', 'v_pos', prev.v_pos), f('− amplitude V (0–3.3)', 'v_neg', prev.v_neg), f('First pulse (pos/neg)', 'order', prev.order || 'pos'));
+      const pat = h('label', { class: 'field' }, h('span', null, 'Pattern (optional, replaces the pulse fields): p = +, n = −, g = 0 V, µs'),
+        h('input', { name: 'pattern', value: prev.pattern || '', placeholder: 'p3500 g500 n3500 g500 p3500 g13000 n3500' }));
       const rb = h('pre', { class: 'muted' }, cdi.readback ? JSON.stringify(cdi.readback) : '');
       render(...page('ENGINEER', 'Manual trigger'),
         err ? errorBox(err) : null,
         last ? h('div', { class: 'card' }, h('pre', null, JSON.stringify(last))) : null,
-        form,
+        form, pat,
         btn('Run', async () => {
           const p = {};
           form.querySelectorAll('input').forEach(i => { p[i.name] = i.value.trim(); });
+          p.pattern = pat.querySelector('input').value.trim();
           st.manual = p;
           render(...page('ENGINEER', 'Manual trigger'), busyCard('Running ' + p.rpm + ' RPM…', +p.seconds));
           try { manual(null, await runOnce(p)); } catch (e) { if (e.message !== 'stopped' && cdi.armed) manual(e); }

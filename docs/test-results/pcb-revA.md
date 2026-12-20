@@ -280,3 +280,7 @@ First pickup self-test from the app (fw 0.2.0, J7 open, 1 kΩ on J6): **FAULT**,
   rig's common ground) on our J3 power, coil and plug. The rig's pickup on J7: about 0.9 V at low speed, about ±10 V faster, about ±16 V
   faster still. So this digital CDI needs a larger trigger than CH-TG's +8 / −3.3 V: Rev B item B4. Spark threshold speed and its
   J7 peaks still to record.
+- **J7 log of the rig** (fw 0.3.4, ±20 V range, 31 kS/s, 30 s): per turn a + − + triple, each lobe about 3.5 ms, peaks about 4.6 ms
+  apart, then a − lobe about 17 ms later (−3.6 to −4.8 V). Peaks rose from about 1.5 V (185 ms per turn) to about ±4 V (120–130 ms per
+  turn, about 460–500 RPM). If the CDI sparks at that speed, the threshold is about 4 V and the difference from CH-TG is the lobe width
+  and shape, not only the amplitude. fw 0.3.5: free trigger pattern (`pattern=p3500,g500,...`) to replay the rig shape.

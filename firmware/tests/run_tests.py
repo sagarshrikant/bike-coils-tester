@@ -726,6 +726,38 @@ def test_tgmath_readback_dividers():
     assert near(r["v_out"], 3.0) and near(r["v_amp_pos"], 3.0) and near(r["v_amp_neg"], -1.0) and near(r["v_armed"], 12.0), r
 
 
+def test_tgmath_pattern_and_trigger_replay():
+    segs = tgmath.parse_pattern("p3500,g500 n3500  g500,p3500 g13000 n3500")
+    assert segs == [("p", 3500), ("g", 500), ("n", 3500), ("g", 500), ("p", 3500), ("g", 13000), ("n", 3500)], segs
+    assert tgmath.check_pattern(460, segs) > 0
+    for bad in ("", "g500", "x100", "p20", "p", "p500 " * 17):
+        try:
+            tgmath.parse_pattern(bad)
+            raise AssertionError("accepted %r" % bad)
+        except ValueError:
+            pass
+    try:
+        tgmath.check_pattern(6000, segs)                     # 28 ms in a 10 ms period
+        raise AssertionError("too long accepted")
+    except ValueError:
+        pass
+    sim, tg = make_tg()
+    tg.set_source("470")
+    tg.enable()
+    sim.pin_log["a"].clear()
+    sim.pin_log["b"].clear()
+    res = asyncio.run(tg.run(600, 0, count=2, pattern=tgmath.parse_pattern("p1000 n1000 g2000 n500")))
+    assert res["shape"] == "pattern" and res["events"] == 2, res
+    ra = [t for t, v in sim.pin_log["a"] if v == 1]
+    rb = [t for t, v in sim.pin_log["b"] if v == 1]
+    assert len(ra) == 2 and len(rb) == 4, (ra, rb)
+    assert 950 <= rb[0] - ra[0] <= 1100 and 2950 <= rb[1] - rb[0] <= 3100, (ra, rb)
+    for name in ("a", "b"):
+        assert sim.pin_log[name][-1][1] == 0
+    both = [t for t, v in sim.pin_log["a"] if v == 1 for t2, v2 in sim.pin_log["b"] if v2 == 1 and t2 == t]
+    assert not both, both
+
+
 def test_tgmath_profile_checks():
     assert tgmath.period_us(1000) == 60000
     assert tgmath.period_us(1000, 2) == 30000
@@ -1196,6 +1228,13 @@ def test_api_cdi_routes_and_guard():
             await s.task
             r = json.loads((await srv.dispatch("GET", "/api/v1/cdi/status"))[2])
             assert r["ok"] and r["last_run"]["events"] >= 45 and r["armed"], r
+            st, _, b = await srv.dispatch("POST", "/api/v1/cdi/run?rpm=460&seconds=1&pattern=p3500,g500,n3500,g500,p3500,g13000,n3500")
+            r = json.loads(b)
+            assert st == 200 and r["run_params"]["pattern"].startswith("p3500"), r
+            await s.task
+            assert s.last_run["shape"] == "pattern" and s.last_run["events"] >= 7, s.last_run
+            st, _, b = await srv.dispatch("POST", "/api/v1/cdi/run?rpm=600&pattern=q100")
+            assert st == 400, b
             r = json.loads((await srv.dispatch("POST", "/api/v1/cdi/disarm"))[2])
             assert r["ok"] and not r["armed"], r
             assert (await srv.dispatch("GET", "/api/v1/resistance"))[0] == 200

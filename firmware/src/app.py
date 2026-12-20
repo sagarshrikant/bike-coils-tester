@@ -5,7 +5,7 @@ import flexstats
 import pumath
 from httpd import Server
 
-FW_VERSION = "0.3.4"
+FW_VERSION = "0.3.5"
 
 INDEX_HTML = """<!doctype html><meta name=viewport content="width=device-width">
 <title>Coil Tester</title><body style="font-family:sans-serif;max-width:30em;margin:1em auto;padding:0 1em">
@@ -216,7 +216,8 @@ def build(meter, net_info, pickup=None, cdi=None, static_dir=None):
             return cdi_reply(cdi.start_run(
                 int(q.get("rpm", "600")), int(q.get("pos_us", "500")), int(q.get("gap_us", "200")),
                 int(q.get("neg_us", "300")), float(q.get("v_pos", "2")), float(q.get("v_neg", "1")),
-                q.get("source", "470"), int(q.get("seconds", "10")), q.get("order", "pos")))
+                q.get("source", "470"), int(q.get("seconds", "10")), q.get("order", "pos"),
+                q.get("pattern") or None))
 
         @srv.route("POST", "/api/v1/cdi/stop")
         async def cdi_stop(q, body):

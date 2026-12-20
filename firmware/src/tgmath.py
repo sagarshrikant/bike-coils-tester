@@ -66,6 +66,37 @@ def check_order(order):
         raise ValueError("order must be pos or neg")
 
 
+PATTERN_MAX = 16             # segments in one event
+
+
+def parse_pattern(text):
+    """A free pulse shape for one event, e.g. "p3500 g500 n3500 g500 p3500 g13000 n3500": p = positive pulse,
+    n = negative pulse, g = 0 V, each followed by microseconds (comma or space separated). Returns [(kind, us)]."""
+    segs = []
+    for tok in text.replace(",", " ").split():
+        kind, num = tok[0].lower(), tok[1:]
+        if kind not in "png" or not num.isdigit():
+            raise ValueError("pattern step %r: use p, n or g followed by microseconds" % tok)
+        us = int(num)
+        if us < (1 if kind == "g" else MIN_WIDTH_US):
+            raise ValueError("pattern step %r is too short" % tok)
+        segs.append((kind, us))
+    if not segs or len(segs) > PATTERN_MAX:
+        raise ValueError("pattern needs 1 to %d steps" % PATTERN_MAX)
+    if all(k == "g" for k, _ in segs):
+        raise ValueError("pattern has no pulse")
+    return segs
+
+
+def check_pattern(rpm, segs, pulses_per_rev=1):
+    """Validate a parsed pattern against the period; returns the period in microseconds."""
+    period = period_us(rpm, pulses_per_rev)
+    total = sum(us for _, us in segs)
+    if total > MAX_DUTY * period:
+        raise ValueError("pattern %d us is more than %d %% of the %d us period" % (total, int(MAX_DUTY * 100), period))
+    return period
+
+
 def shape(pos_us, neg_us):
     if pos_us and neg_us:
         return "biphasic"

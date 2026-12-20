@@ -117,6 +117,22 @@ class TriggerGenerator:
             self._wait_until(t)
             second[0].value(0)
 
+    def _fire_pattern(self, t0, segs):
+        """One event from a parsed pattern: each step sets the lines (both off between steps, never both on)."""
+        t = t0
+        for kind, us in segs:
+            self._wait_until(t)
+            self._pa.value(0)
+            self._pb.value(0)
+            if kind == "p":
+                self._pa.value(1)
+            elif kind == "n":
+                self._pb.value(1)
+            t += us
+        self._wait_until(t)
+        self._pa.value(0)
+        self._pb.value(0)
+
     def pulse_once(self, pos_us=0, gap_us=0, neg_us=0, order="pos"):
         tgmath.check_profile(1, pos_us, gap_us, neg_us)
         tgmath.check_order(order)
@@ -127,11 +143,15 @@ class TriggerGenerator:
     def stop(self):
         self._stop = True
 
-    async def run(self, rpm, pos_us, gap_us=0, neg_us=0, seconds=None, count=None, pulses_per_rev=1, order="pos"):
+    async def run(self, rpm, pos_us, gap_us=0, neg_us=0, seconds=None, count=None, pulses_per_rev=1, order="pos",
+                  pattern=None):
         """Fire one event per period until seconds or count is reached, stop() is called, or the rail drops.
         Returns a summary dict. The output is left enabled; the caller disables or disarms."""
-        period = tgmath.check_profile(rpm, pos_us, gap_us, neg_us, pulses_per_rev)
-        tgmath.check_order(order)
+        if pattern:                                # a free shape (parsed) replaces pos/gap/neg
+            period = tgmath.check_pattern(rpm, pattern, pulses_per_rev)
+        else:
+            period = tgmath.check_profile(rpm, pos_us, gap_us, neg_us, pulses_per_rev)
+            tgmath.check_order(order)
         if self.running:
             raise TriggerError("already running")
         if not self.enabled or not self._arm.is_armed():
@@ -162,7 +182,10 @@ class TriggerGenerator:
                 late = _ticks_diff(_ticks_us(), target)
                 if late > late_max:
                     late_max = late
-                self._fire(target, pos_us, gap_us, neg_us, order)
+                if pattern:
+                    self._fire_pattern(target, pattern)
+                else:
+                    self._fire(target, pos_us, gap_us, neg_us, order)
                 events += 1
                 target += period
                 now = _ticks_us()
@@ -175,7 +198,7 @@ class TriggerGenerator:
             self._pb.value(0)
             self.running = False
         return {"status": status, "events": events, "period_us": period, "late_max_us": late_max,
-                "shape": tgmath.shape(pos_us, neg_us), "order": order, "rpm": rpm}
+                "shape": "pattern" if pattern else tgmath.shape(pos_us, neg_us), "order": order, "rpm": rpm}
 
     def status(self):
         return {"enabled": self.enabled, "running": self.running, "source": self.source,
