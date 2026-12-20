@@ -60,6 +60,7 @@ const tests = {
   'spark plan: needs a stronger trigger, drops out at 6000'() {
     let s = L.sparkStart();
     s = L.sparkAnswer(s, 'no');                       // gentle
+    s = L.sparkAnswer(s, 'no');                       // digital
     assert.equal(L.sparkStep(s).v_pos, 3.5);
     s = L.sparkAnswer(s, 'yes');                      // medium sparks
     assert.equal(L.sparkStep(s).rpm, 1500);
@@ -72,7 +73,7 @@ const tests = {
     assert.match(v.title, /6000/);
   },
   'spark plan: medium level at all speeds is a check'() {
-    let s = L.sparkAnswer(L.sparkStart(), 'no');
+    let s = L.sparkAnswer(L.sparkAnswer(L.sparkStart(), 'no'), 'no');   // gentle, digital
     for (let i = 0; i < 4; i++) s = L.sparkAnswer(s, 'yes');
     assert.equal(L.sparkStep(s), null);
     assert.equal(L.sparkVerdict(s).level, 'check');
@@ -82,11 +83,11 @@ const tests = {
     for (let i = 0; i < L.SPARK_LEVELS.length; i++) s = L.sparkAnswer(s, 'no');
     assert.equal(L.sparkStep(s), null);
     assert.equal(L.sparkVerdict(s).title, 'No spark');
-    assert.equal(L.SPARK_LEVELS[3].pos_us, 0);          // the last try is a negative-only pulse
+    assert.ok(L.SPARK_LEVELS.some(l => l.name === 'reversed' && l.pos_us === 0));   // a negative-only try
   },
   'spark plan: fires only on the flipped (negative-first) pulse'() {
     let s = L.sparkStart();
-    for (let i = 0; i < 4; i++) s = L.sparkAnswer(s, 'no');   // gentle, medium, strong, reversed
+    for (let i = 0; i < 5; i++) s = L.sparkAnswer(s, 'no');   // gentle, digital, medium, strong, reversed
     const st = L.sparkStep(s);
     assert.equal(st.name, 'flipped');
     assert.equal(st.order, 'neg');
@@ -97,6 +98,30 @@ const tests = {
     const v = L.sparkVerdict(s);
     assert.equal(v.level, 'check');
     assert.match(v.detail, /negative first/);
+  },
+  'spark plan: digital CDI fires on the pickup shape, scaled with speed'() {
+    let s = L.sparkAnswer(L.sparkStart(), 'no');             // gentle: nothing
+    let st = L.sparkStep(s);
+    assert.equal(st.name, 'digital');
+    assert.equal(st.pattern.split(',')[0], 'p' + Math.round(3500 * 460 / 600));
+    s = L.sparkAnswer(s, 'yes');
+    st = L.sparkStep(s);
+    assert.equal(st.rpm, 1500);
+    assert.equal(st.pattern, L.scalePattern('p3500 g500 n3500 g500 p3500 g13000 n3500', 460 / 1500));
+    for (let i = 0; i < 3; i++) s = L.sparkAnswer(s, 'yes');
+    const v = L.sparkVerdict(s);
+    assert.equal(v.level, 'good');
+    assert.match(v.detail, /Digital CDI/);
+  },
+  'digital pattern fits every speed (tgmath: steps >= 50 us, at most 80 % of the period)'() {
+    const lv = L.SPARK_LEVELS.find(l => l.pattern);
+    for (const rpm of [L.SPARK_START_RPM, ...L.SPARK_SPEEDS]) {
+      const steps = L.scalePattern(lv.pattern, lv.base_rpm / rpm).split(',');
+      assert.ok(steps.length <= 16);
+      const total = steps.reduce((a, t) => a + +t.slice(1), 0);
+      assert.ok(total <= 0.8 * 60e6 / rpm, rpm + ' rpm: ' + total);
+      for (const t of steps) assert.ok(/^[png]\d+$/.test(t) && (t[0] === 'g' || +t.slice(1) >= 50), t);
+    }
   },
   'spark levels stay inside the firmware limits (tgmath)'() {
     for (const lv of L.SPARK_LEVELS) {

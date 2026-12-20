@@ -286,3 +286,6 @@ First pickup self-test from the app (fw 0.2.0, J7 open, 1 kΩ on J6): **FAULT**,
   and shape, not only the amplitude. fw 0.3.5: free trigger pattern (`pattern=p3500,g500,...`) to replay the rig shape.
 - Confirmed by the user: the Splendor CDI **sparks from the rig at that speed** (about 460–500 RPM, about ±4 V lobes). So its threshold is
   at most about 4 V; next: replay the rig pattern with fw 0.3.5.
+- **fw 0.3.5 pattern replay works:** RPM 460, source 470, +4 / −3.3 V, pattern `p3500 g500 n3500 g500 p3500 g13000 n3500`: steady spark
+  on the Splendor CDI and on 3 more digital CDIs. The TVS Pep CDI does not fire on it (it fires on the gentle short pulse).
+  So two trigger types are needed: fw 0.3.6 adds the pattern as the guided test's second step ("digital"), scaled with RPM.

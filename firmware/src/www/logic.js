@@ -85,6 +85,9 @@
   // ---- CDI spark test plan (Stage 7). Amplitude ladder first at a low speed, then the speed steps.
   L.SPARK_LEVELS = [
     { name: 'gentle', pos_us: 500, gap_us: 200, neg_us: 300, v_pos: 2, v_neg: 1 },
+    // a real pickup shape (the service rig on J7, 2026-12-20): digital DC-CDIs (Hero Splendor type) fire only on this.
+    // Steps are scaled with the speed like a real rotor: the widths below are at base_rpm.
+    { name: 'digital', pattern: 'p3500 g500 n3500 g500 p3500 g13000 n3500', base_rpm: 460, pos_us: 0, gap_us: 0, neg_us: 0, v_pos: 4, v_neg: 3.3 },
     { name: 'medium', pos_us: 500, gap_us: 200, neg_us: 300, v_pos: 3.5, v_neg: 1.5 },
     { name: 'strong', pos_us: 500, gap_us: 200, neg_us: 300, v_pos: 6, v_neg: 2.5 },
     { name: 'reversed', pos_us: 0, gap_us: 0, neg_us: 600, v_pos: 0, v_neg: 3.3 },
@@ -104,7 +107,17 @@
     if (st.phase === 'done') return null;
     const lv = L.SPARK_LEVELS[st.level];
     const rpm = st.phase === 'find' ? L.SPARK_START_RPM : L.SPARK_SPEEDS[st.speedIndex];
-    return Object.assign({ rpm, seconds: L.SPARK_SECONDS, source: '470', order: 'pos' }, lv);
+    const step = Object.assign({ rpm, seconds: L.SPARK_SECONDS, source: '470', order: 'pos' }, lv);
+    if (lv.pattern) step.pattern = L.scalePattern(lv.pattern, lv.base_rpm / rpm);
+    return step;
+  };
+
+  // "p3500 g500 n3500" times k (pulses at least 60 us, gaps at least 1 us), comma separated for the URL
+  L.scalePattern = function (text, k) {
+    return text.split(/[\s,]+/).filter(Boolean).map(t => {
+      const us = Math.round(+t.slice(1) * k);
+      return t[0] + Math.max(t[0] === 'g' ? 1 : 60, us);
+    }).join(',');
   };
 
   // answer: 'yes' (steady sparks), 'some' (some missing), 'no'
@@ -134,6 +147,9 @@
       return v('bad', 'Spark drops out at ' + lastBad.rpm + ' RPM', 'The spark is ' + (lastBad.answer === 'no' ? 'gone' : 'missing now and then') + ' at higher speed.');
     const first = a.find(x => x.answer !== 'no');
     const lv = L.SPARK_LEVELS.find(x => x.name === first.level) || {};
+    if (first.level === 'digital')
+      return v('good', 'Steady spark at all speeds', 'Sparks from ' + L.SPARK_START_RPM + ' to ' + L.SPARK_SPEEDS[L.SPARK_SPEEDS.length - 1] +
+        ' RPM. Digital CDI: it fires on the pickup-shaped trigger (normal for this type).');
     const note = first.level === 'gentle' ? '' : lv.order === 'neg'
       ? ' Fires on the reversed pulse (negative first, ' + first.level + ' trigger): note this for this CDI model.'
       : ' Needed a ' + first.level + ' trigger to start: the CDI input is less sensitive than usual.';
