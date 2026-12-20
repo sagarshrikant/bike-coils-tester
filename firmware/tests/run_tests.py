@@ -712,8 +712,12 @@ def test_tgmath_profile_checks():
 
 
 class ArmSim:
-    """12V_MID follows PWR_EN, 12V_ARMED needs K1 (RLY_EN) and Q2. welded: K1 stuck closed."""
-    def __init__(self, welded=False, dead_mid=False):
+    """12V_MID follows PWR_EN, 12V_ARMED needs K1 (RLY_EN) and Q2. welded: K1 stuck closed.
+    residual: ARM_SENSE reads live this many more times (a charged CDI on J3). slow_rise: once both switches are on,
+    ARM_SENSE reads dead this many times first (CDI capacitors charging)."""
+    def __init__(self, welded=False, dead_mid=False, residual=0, slow_rise=0):
+        self.residual = residual
+        self.slow_rise = slow_rise
         self.pwr_v = 0
         self.rly_v = 0
         self.welded = welded
@@ -734,7 +738,13 @@ class ArmSim:
 
         class Sense:
             def value(self):
+                if sim.residual > 0:
+                    sim.residual -= 1
+                    return 0
                 live = sim.pwr_v and (sim.rly_v or sim.welded)
+                if live and sim.rly_v and sim.slow_rise > 0:
+                    sim.slow_rise -= 1
+                    return 1
                 return 0 if live else 1
 
         self.pwr = Out("pwr")
@@ -759,6 +769,26 @@ def test_arm_sequence_order_and_disarm():
     s = a.disarm()
     assert not s["mid_live"] and not s["armed_live"]
     assert sim.log[-2:] == [("pwr", 0), ("rly", 0)], sim.log            # Q2 first, then K1
+
+
+def test_arm_waits_for_a_charged_cdi_and_a_slow_rail():
+    fed = []
+    sim = ArmSim(residual=20, slow_rise=20)
+    a = arm.Arm(sim.pwr, sim.rly, sim.sense_pin, sim.mid_read, lambda: fed.append(1))
+    s = a.arm()                                         # waits out both instead of failing
+    assert s["armed_live"] and s["mid_live"] and fed, (s, len(fed))
+    a.disarm()
+    sim = ArmSim(residual=10 ** 6)                      # never drains: clear message, nothing switched on
+    a = arm.Arm(sim.pwr, sim.rly, sim.sense_pin, sim.mid_read)
+    arm.RESIDUAL_MS, saved = 200, arm.RESIDUAL_MS
+    try:
+        a.arm()
+        raise AssertionError("charged rail accepted")
+    except arm.ArmError as e:
+        assert "still charged" in str(e), e
+    finally:
+        arm.RESIDUAL_MS = saved
+    assert ("rly", 1) not in sim.log and ("pwr", 1) not in sim.log, sim.log
 
 
 def test_arm_detects_a_welded_relay_and_a_dead_q2():

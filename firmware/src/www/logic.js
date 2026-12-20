@@ -148,6 +148,8 @@
       return 'The 12 V did not switch on. Is the 12 V supply on and the ARM switch ON?';
     if (msg.includes('weld check'))
       return 'Safety check failed (relay or switch fault). Do not continue; tell the engineer: ' + msg;
+    if (msg.includes('still charged'))
+      return 'The CDI is still charged from the last test. Wait 10 seconds and press Switch on again.';
     if (msg.includes('live before arming')) return 'Safety check failed: 12 V is on before arming. Do not continue; tell the engineer.';
     if (msg.includes('disarm first')) return 'The spark test is still switched on. Stop it first.';
     if (msg.includes('busy')) return 'The tester is busy with another test. Wait a moment.';

@@ -35,7 +35,8 @@ async def main():
                          Pin(PU_POS, Pin.IN), Pin(PU_NEG, Pin.IN))
     pickup.safe()                               # highest range, loads off, test drive high-Z
 
-    arm = Arm(pwr, rly, Pin(ARM_SENSE, Pin.IN), lambda: expanders[MID_SENSE[0]].read(MID_SENSE[1], MID_SENSE[2]))
+    arm = Arm(pwr, rly, Pin(ARM_SENSE, Pin.IN), lambda: expanders[MID_SENSE[0]].read(MID_SENSE[1], MID_SENSE[2]),
+              wdog.feed)
     tg = TriggerGenerator(i2c, expanders, Pin(TG_PULSE_A, Pin.OUT, value=0), Pin(TG_PULSE_B, Pin.OUT, value=0), arm)
     ads_tg = ADS1115(i2c, ADS_TG_ADDR)
 

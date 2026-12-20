@@ -259,3 +259,15 @@ First pickup self-test from the app (fw 0.2.0, J7 open, 1 kΩ on J6): **FAULT**,
 - **App flex test (P2, 2026-12-08):** golden pickup on J6, 40 s from the pickup screen: **PASS**.
 - **App on the iPhone (2026-12-08):** release web build (`--no-web-resources-cdn`, Roboto bundled) served from the laptop on CoilTester loads on the phone in about 40-50 s (the Pico AP relays ~10 MB). The debug build and the first release build (Roboto fetched from fonts.gstatic.com) never loaded. Steps in app/README.md.
 - **Reverse-supply recheck with the J21/J22 wires IN (2026-12-09):** USB unplugged, nothing on J3/J4/J6/J7, supply reversed at J1 (+ to GND_P, − to 12V_IN): 3 V / 50 mA limit **0 mA**, 12 V / 100 mA limit **0 mA**, nothing warm. Q1 blocks with the arm chain closed. The board file shows no path from the arm chain to the input side (only Q1 drain touches IN_FUSED), so the 2026-12-05 collapse to 1.32 V was a one-off, most likely a wiring slip at the time (cause not identified). **Open item closed.**
+
+## 2026-12-20: garage (India), CDI arming and trigger
+
+- TVS Pep DC-CDI (2-wire trigger, − to ground, + on J5.1): **sparks** with the guided test (mostly steady).
+- Hero Splendor 6-pin DC-CDI (single-wire trigger, 2 pins to the carburettor left open): **no spark** at any level, also with fw 0.3.1
+  (negative-first "flipped" and "maximum" levels). Its pickup on J7 gives +3.5 / −2.8 V by hand. Suspects: the 0.2 ms gap between the
+  halves (a real rotor gives several ms at 600 RPM), or the open carburettor input. Next: manual runs with a 5–8 ms gap.
+- **Arming unreliable with a CDI on J3** (also seen before the trip): often several tries, sometimes only after switching everything off;
+  a K1 click on one failed try, then the next try arms. Likely causes: the CDI's input capacitors hold 12V_ARMED up after a disarm
+  (R_BL 4.7 kΩ drains them slowly, so the "live before arming" check fails), and they slow the rail's rise after K1 + Q2 close (the
+  old fixed 100 ms check fails, disarms; the next try finds them precharged). fw 0.3.2: arm waits up to 6 s for the rail to drain and up to
+  2 s for it to rise, feeding the watchdog, with a plain "wait 10 s" message. To be confirmed on the bench.

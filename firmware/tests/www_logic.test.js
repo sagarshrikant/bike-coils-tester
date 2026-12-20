@@ -109,6 +109,7 @@ const tests = {
   },
   'plain errors'() {
     assert.match(L.plainError('arm failed: armed but the sense lines do not read live: {}'), /ARM switch ON/);
+    assert.match(L.plainError('arm failed: 12V_ARMED still charged before arming (CDI capacitors): wait 10 s and try again'), /Wait 10 seconds/);
     assert.match(L.plainError('arm failed: weld check: ARM_SENSE live with K1 open (K1 welded?)'), /Do not continue/);
     assert.match(L.plainError('Load failed'), /CoilTester Wi-Fi/);
     assert.equal(L.ohms(497.63), '497.6 Ω');

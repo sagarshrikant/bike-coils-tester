@@ -417,7 +417,7 @@
         btn('Switch on the CDI power', async () => {
           render(...page('STEP 3 OF 4', 'Switch on'), busyCard('Safety check and switching on…'));
           try {
-            setArmed(await api('POST', '/api/v1/cdi/arm', 10000));
+            setArmed(await api('POST', '/api/v1/cdi/arm', 20000));
             cdiWatch = watch;
             st.plan = L.sparkStart();
             prefs.engineer ? manual() : nextRun();
