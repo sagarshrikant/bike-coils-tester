@@ -95,37 +95,43 @@ class TriggerGenerator:
         while _ticks_diff(target, _ticks_us()) > 0:
             pass
 
-    def _fire(self, t0, pos_us, gap_us, neg_us):
-        """One event starting at t0 (ticks_us): positive pulse, gap, negative pulse."""
+    def _fire(self, t0, pos_us, gap_us, neg_us, order="pos"):
+        """One event starting at t0 (ticks_us): first pulse, gap, second pulse. order "pos" = positive first
+        (pickup wired one way), "neg" = negative first (the other way)."""
+        first, second = (self._pa, pos_us), (self._pb, neg_us)
+        if order == "neg":
+            first, second = second, first
         t = t0
-        if pos_us:
+        if first[1]:
             self._wait_until(t)
-            self._pa.value(1)
-            t += pos_us
+            first[0].value(1)
+            t += first[1]
             self._wait_until(t)
-            self._pa.value(0)
-            if neg_us:
+            first[0].value(0)
+            if second[1]:
                 t += gap_us
-        if neg_us:
+        if second[1]:
             self._wait_until(t)
-            self._pb.value(1)
-            t += neg_us
+            second[0].value(1)
+            t += second[1]
             self._wait_until(t)
-            self._pb.value(0)
+            second[0].value(0)
 
-    def pulse_once(self, pos_us=0, gap_us=0, neg_us=0):
+    def pulse_once(self, pos_us=0, gap_us=0, neg_us=0, order="pos"):
         tgmath.check_profile(1, pos_us, gap_us, neg_us)
+        tgmath.check_order(order)
         if not self.enabled or not self._arm.is_armed():
             raise TriggerError("output not enabled or not armed")
-        self._fire(_ticks_us(), pos_us, gap_us, neg_us)
+        self._fire(_ticks_us(), pos_us, gap_us, neg_us, order)
 
     def stop(self):
         self._stop = True
 
-    async def run(self, rpm, pos_us, gap_us=0, neg_us=0, seconds=None, count=None, pulses_per_rev=1):
+    async def run(self, rpm, pos_us, gap_us=0, neg_us=0, seconds=None, count=None, pulses_per_rev=1, order="pos"):
         """Fire one event per period until seconds or count is reached, stop() is called, or the rail drops.
         Returns a summary dict. The output is left enabled; the caller disables or disarms."""
         period = tgmath.check_profile(rpm, pos_us, gap_us, neg_us, pulses_per_rev)
+        tgmath.check_order(order)
         if self.running:
             raise TriggerError("already running")
         if not self.enabled or not self._arm.is_armed():
@@ -156,7 +162,7 @@ class TriggerGenerator:
                 late = _ticks_diff(_ticks_us(), target)
                 if late > late_max:
                     late_max = late
-                self._fire(target, pos_us, gap_us, neg_us)
+                self._fire(target, pos_us, gap_us, neg_us, order)
                 events += 1
                 target += period
                 now = _ticks_us()
@@ -169,7 +175,7 @@ class TriggerGenerator:
             self._pb.value(0)
             self.running = False
         return {"status": status, "events": events, "period_us": period, "late_max_us": late_max,
-                "shape": tgmath.shape(pos_us, neg_us), "rpm": rpm}
+                "shape": tgmath.shape(pos_us, neg_us), "order": order, "rpm": rpm}
 
     def status(self):
         return {"enabled": self.enabled, "running": self.running, "source": self.source,

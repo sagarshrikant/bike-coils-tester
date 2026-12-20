@@ -88,6 +88,9 @@
     { name: 'medium', pos_us: 500, gap_us: 200, neg_us: 300, v_pos: 3.5, v_neg: 1.5 },
     { name: 'strong', pos_us: 500, gap_us: 200, neg_us: 300, v_pos: 6, v_neg: 2.5 },
     { name: 'reversed', pos_us: 0, gap_us: 0, neg_us: 600, v_pos: 0, v_neg: 3.3 },
+    // pickup wired the other way round: negative half first (single-wire trigger CDIs, 2026-12-20)
+    { name: 'flipped', order: 'neg', pos_us: 500, gap_us: 200, neg_us: 300, v_pos: 6, v_neg: 3.3 },
+    { name: 'maximum', order: 'neg', pos_us: 1000, gap_us: 200, neg_us: 600, v_pos: 8, v_neg: 3.3, source: '100' },
   ];
   L.SPARK_START_RPM = 600;
   L.SPARK_SPEEDS = [1500, 3000, 6000];
@@ -101,7 +104,7 @@
     if (st.phase === 'done') return null;
     const lv = L.SPARK_LEVELS[st.level];
     const rpm = st.phase === 'find' ? L.SPARK_START_RPM : L.SPARK_SPEEDS[st.speedIndex];
-    return Object.assign({ rpm, seconds: L.SPARK_SECONDS, source: '470' }, lv);
+    return Object.assign({ rpm, seconds: L.SPARK_SECONDS, source: '470', order: 'pos' }, lv);
   };
 
   // answer: 'yes' (steady sparks), 'some' (some missing), 'no'
@@ -130,7 +133,10 @@
     if (lastBad)
       return v('bad', 'Spark drops out at ' + lastBad.rpm + ' RPM', 'The spark is ' + (lastBad.answer === 'no' ? 'gone' : 'missing now and then') + ' at higher speed.');
     const first = a.find(x => x.answer !== 'no');
-    const note = first.level === 'gentle' ? '' : ' Needed a ' + first.level + ' trigger to start: the CDI input is less sensitive than usual.';
+    const lv = L.SPARK_LEVELS.find(x => x.name === first.level) || {};
+    const note = first.level === 'gentle' ? '' : lv.order === 'neg'
+      ? ' Fires on the reversed pulse (negative first, ' + first.level + ' trigger): note this for this CDI model.'
+      : ' Needed a ' + first.level + ' trigger to start: the CDI input is less sensitive than usual.';
     return v(first.level === 'gentle' ? 'good' : 'check', 'Steady spark at all speeds', 'Sparks from ' + L.SPARK_START_RPM + ' to ' +
       L.SPARK_SPEEDS[L.SPARK_SPEEDS.length - 1] + ' RPM.' + note);
   };

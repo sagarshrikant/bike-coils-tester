@@ -63,7 +63,7 @@ class CdiSession:
         self.last_activity = _ticks_ms()
         return self.status()
 
-    def start_run(self, rpm, pos_us, gap_us, neg_us, v_pos, v_neg, source=DEFAULT_SOURCE, seconds=10):
+    def start_run(self, rpm, pos_us, gap_us, neg_us, v_pos, v_neg, source=DEFAULT_SOURCE, seconds=10, order="pos"):
         if not self.armed:
             raise CdiError("not armed")
         if self.running:
@@ -71,20 +71,21 @@ class CdiSession:
         if not 1 <= seconds <= RUN_MAX_S:
             raise ValueError("seconds must be 1 to %d" % RUN_MAX_S)
         tgmath.check_profile(rpm, pos_us, gap_us, neg_us)
+        tgmath.check_order(order)
         self._tg.set_amplitude(v_pos, v_neg)       # validates the amplitudes
         self._tg.set_source(source)
         self._tg.enable()
         self.run_params = {"rpm": rpm, "pos_us": pos_us, "gap_us": gap_us, "neg_us": neg_us,
-                           "v_pos": v_pos, "v_neg": v_neg, "source": source, "seconds": seconds}
+                           "v_pos": v_pos, "v_neg": v_neg, "source": source, "seconds": seconds, "order": order}
         self.last_run = None
         self.last_activity = _ticks_ms()
         self.run_id += 1
-        self.task = asyncio.create_task(self._run(self.run_id, rpm, pos_us, gap_us, neg_us, seconds))
+        self.task = asyncio.create_task(self._run(self.run_id, rpm, pos_us, gap_us, neg_us, seconds, order))
         return self.status()
 
-    async def _run(self, run_id, rpm, pos_us, gap_us, neg_us, seconds):
+    async def _run(self, run_id, rpm, pos_us, gap_us, neg_us, seconds, order="pos"):
         try:
-            res = await self._tg.run(rpm, pos_us, gap_us, neg_us, seconds=seconds)
+            res = await self._tg.run(rpm, pos_us, gap_us, neg_us, seconds=seconds, order=order)
         except Exception as e:
             res = {"status": "error", "error": str(e)}
         finally:

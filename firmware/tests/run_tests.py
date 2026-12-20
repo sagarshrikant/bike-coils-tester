@@ -908,6 +908,23 @@ def test_trigger_run_timing_biphasic():
     assert sim.pin_log["a"][-1][1] == 0 and sim.pin_log["b"][-1][1] == 0   # lines low at the end
 
 
+def test_trigger_run_negative_first():
+    sim, tg = make_tg()
+    tg.set_source("470")
+    tg.enable()
+    res = asyncio.run(tg.run(6000, 500, 200, 300, count=2, order="neg"))
+    assert res["order"] == "neg" and res["events"] == 2, res
+    rb = [t for t, v in sim.pin_log["b"] if v == 1]
+    ra = [t for t, v in sim.pin_log["a"] if v == 1]
+    for i in range(2):
+        assert 480 <= ra[i] - rb[i] <= 580, (ra, rb)              # 300 us negative + 200 us gap, then positive
+    try:
+        asyncio.run(tg.run(6000, 500, 200, 300, count=1, order="up"))
+        assert False, "bad order accepted"
+    except ValueError:
+        pass
+
+
 def test_trigger_run_positive_only_and_negative_only():
     sim, tg = make_tg()
     tg.set_source("470")

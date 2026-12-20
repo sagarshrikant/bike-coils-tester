@@ -454,7 +454,7 @@
 
     async function runOnce(p) {
       const s = await api('POST', '/api/v1/cdi/run?rpm=' + p.rpm + '&pos_us=' + p.pos_us + '&gap_us=' + p.gap_us + '&neg_us=' + p.neg_us +
-        '&v_pos=' + p.v_pos + '&v_neg=' + p.v_neg + '&source=' + (p.source || '470') + '&seconds=' + p.seconds, 6000);
+        '&v_pos=' + p.v_pos + '&v_neg=' + p.v_neg + '&source=' + (p.source || '470') + '&order=' + (p.order || 'pos') + '&seconds=' + p.seconds, 6000);
       for (;;) {                                   // the 1 s dead-man poll also refreshes cdi
         await sleep(700);
         if (!cdi.armed) throw new Error('stopped');
@@ -514,12 +514,12 @@
     // engineer: manual runs with every parameter, readbacks
     function manual(err, last) {
       const f = (label, key, val) => h('label', { class: 'field' }, h('span', null, label), h('input', { name: key, value: val, inputmode: 'decimal' }));
-      const prev = st.manual || { rpm: 600, pos_us: 500, gap_us: 200, neg_us: 300, v_pos: 2, v_neg: 1, source: '470', seconds: 8 };
+      const prev = st.manual || { rpm: 600, pos_us: 500, gap_us: 200, neg_us: 300, v_pos: 2, v_neg: 1, source: '470', order: 'pos', seconds: 8 };
       const form = h('div', { class: 'grid2' },
         f('RPM', 'rpm', prev.rpm), f('Seconds (1–30)', 'seconds', prev.seconds),
         f('+ pulse µs', 'pos_us', prev.pos_us), f('gap µs', 'gap_us', prev.gap_us),
         f('− pulse µs', 'neg_us', prev.neg_us), f('Source Ω (100/470/2k2)', 'source', prev.source),
-        f('+ amplitude V (0–8)', 'v_pos', prev.v_pos), f('− amplitude V (0–3.3)', 'v_neg', prev.v_neg));
+        f('+ amplitude V (0–8)', 'v_pos', prev.v_pos), f('− amplitude V (0–3.3)', 'v_neg', prev.v_neg), f('First pulse (pos/neg)', 'order', prev.order || 'pos'));
       const rb = h('pre', { class: 'muted' }, cdi.readback ? JSON.stringify(cdi.readback) : '');
       render(...page('ENGINEER', 'Manual trigger'),
         err ? errorBox(err) : null,

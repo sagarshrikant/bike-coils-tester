@@ -55,7 +55,7 @@ Wiring, everything **off**:
 |---|---|---|
 | 1 | Supply on, ARM switch on, app: "Switch on the CDI power" | red HIGH VOLTAGE bar, current < 0.5 A idle |
 | 2 | App runs 600 RPM, gentle trigger (+2 / −1 V, 500 / 200 / 300 µs), 8 s; answer what you see | regular spark in the box |
-| 3 | No spark: the app steps the trigger up (+3.5 V, +6 V, then negative-only) | spark; needing more than gentle = CHECK (C6) |
+| 3 | No spark: the app steps the trigger up (+3.5 V, +6 V, negative-only, then **flipped** = negative first, then **maximum** = negative first, +8 V, 100 Ω) | spark; needing more than gentle = CHECK (C6). Single-wire trigger CDIs may fire only on flipped: note it for that model |
 | 4 | App runs 1500, 3000, 6000 RPM, 8 s each | steady spark at every step |
 | 5 | The app switches off at the result. Supply off, wait 30 s, discharge the CDI output with the 10 kΩ / 5 W before touching | — |
 

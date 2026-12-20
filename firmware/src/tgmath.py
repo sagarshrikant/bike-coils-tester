@@ -58,6 +58,14 @@ def check_profile(rpm, pos_us, gap_us, neg_us, pulses_per_rev=1):
     return period
 
 
+ORDERS = ("pos", "neg")       # which pulse comes first in a biphasic event
+
+
+def check_order(order):
+    if order not in ORDERS:
+        raise ValueError("order must be pos or neg")
+
+
 def shape(pos_us, neg_us):
     if pos_us and neg_us:
         return "biphasic"

@@ -84,10 +84,25 @@ const tests = {
     assert.equal(L.sparkVerdict(s).title, 'No spark');
     assert.equal(L.SPARK_LEVELS[3].pos_us, 0);          // the last try is a negative-only pulse
   },
+  'spark plan: fires only on the flipped (negative-first) pulse'() {
+    let s = L.sparkStart();
+    for (let i = 0; i < 4; i++) s = L.sparkAnswer(s, 'no');   // gentle, medium, strong, reversed
+    const st = L.sparkStep(s);
+    assert.equal(st.name, 'flipped');
+    assert.equal(st.order, 'neg');
+    assert.equal(L.sparkStep(L.sparkStart()).order, 'pos');
+    s = L.sparkAnswer(s, 'yes');
+    assert.equal(L.sparkStep(s).order, 'neg');                 // the speeds keep the order that worked
+    for (let i = 0; i < 3; i++) s = L.sparkAnswer(s, 'yes');
+    const v = L.sparkVerdict(s);
+    assert.equal(v.level, 'check');
+    assert.match(v.detail, /negative first/);
+  },
   'spark levels stay inside the firmware limits (tgmath)'() {
     for (const lv of L.SPARK_LEVELS) {
       assert.ok(lv.v_pos >= 0 && lv.v_pos <= 8.0 && lv.v_neg >= 0 && lv.v_neg <= 3.3, lv.name);
       for (const w of [lv.pos_us, lv.neg_us]) assert.ok(w === 0 || w >= 50, lv.name);
+      assert.ok([undefined, 'pos', 'neg'].includes(lv.order) && [undefined, '100', '470', '2k2'].includes(lv.source), lv.name);
       const period = 60e6 / L.SPARK_SPEEDS[L.SPARK_SPEEDS.length - 1];
       assert.ok(lv.pos_us + lv.gap_us + lv.neg_us <= 0.8 * period, lv.name);
     }
