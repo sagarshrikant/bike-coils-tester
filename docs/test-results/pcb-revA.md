@@ -274,3 +274,9 @@ First pickup self-test from the app (fw 0.2.0, J7 open, 1 kΩ on J6): **FAULT**,
 - fw 0.3.2 did not fix it (still many tries). fw 0.3.3: found that an I2C error on MID_SENSE during arming left K1 and Q2 on while
   the app showed disarmed (fixed: any arm failure switches both off); MID_SENSE reads retry I2C glitches; the weld check waits up to
   300 ms for MID_SENSE, then holds 50 ms before judging ARM_SENSE; Engineer mode shows the raw error text. Next: the exact error.
+- Splendor CDI: also no spark with manual runs at +8 / −3.3 V, 100 Ω, 1000 µs pulses, gap 5000 µs, both orders, 600 and 1500 RPM.
+  Supply current while armed, no run: Splendor 0.105 A, Pep 0.123 A (baseline without a CDI still to measure).
+- **The same Splendor CDI sparks from the service person's rig** (a pickup coil with a spinning magnet; one wire signal, the other the
+  rig's common ground) on our J3 power, coil and plug. The rig's pickup on J7: about 0.9 V at low speed, about ±10 V faster, about ±16 V
+  faster still. So this digital CDI needs a larger trigger than CH-TG's +8 / −3.3 V: Rev B item B4. Spark threshold speed and its
+  J7 peaks still to record.

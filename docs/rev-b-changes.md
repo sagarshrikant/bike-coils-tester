@@ -11,6 +11,7 @@ Evidence: `docs/test-results/pcb-revA.md`.
 | B1 | Pico antenna (U1) | Rule area under the antenna end of U1, both layers: no copper pour, no tracks, no vias (or let the antenna end overhang the board edge). Re-route the 12 tracks that cross it. | GND_L pour under the antenna (Claude's routing miss): STA RSSI −80 dBm, AP visible only at about 30 cm, phone web load about 45 s (2026-12-07/08) | to do |
 | B2 | CH-R2 TVS D201 | Higher stand-off TVS, e.g. SMAJ6.5CA (same SMA footprint); check its leakage at 3.3 V before ordering. | SMAJ5.0CA leaked about 12 µA at 3.2 V and spoiled "open" readings; D201 left off on Rev A (D28) | to do |
 | B3 | Armed 12 V rail | Find and fix the extra about 90 mA on the armed rail (137 mA against about 30 mA expected). | Stage 5 (2026-12-05); nothing hot, cause not found yet | open: cause unknown |
+| B4 | CH-TG trigger amplitude | Raise the trigger output to about ±20 V (both polarities) with a pickup-like source impedance; today +8 / −3.3 V (mux supply +9 V, DAC_N 3.3 V, −5 V pump). Needs a new output stage (wider supplies or a step-up pulse transformer). | Hero Splendor 6-pin digital DC-CDI: no spark with any Rev A setting (up to +8 / −3.3 V, gaps up to 8 ms), but sparks from a real spinning-magnet pickup that J7 records at about ±10 to ±16 V (garage, 2026-12-20). TVS Pep DC-CDI fires at +2 / −1 V. | to do: confirm the threshold |
 
 ## Assembly notes (not design changes)
 
