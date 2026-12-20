@@ -47,7 +47,7 @@ phone and laptop; 12 V supply with current limit 1–2 A (or battery + 5 A fuse)
 
 Wiring, everything **off**:
 - CDI `+12 V` ← J3 +, CDI ground ← J3 − (GND_P). Supply into J1.
-- CDI trigger (pickup) input ← J5.1, its return ← J5.3. J5.2 (kill) only if the CDI has a kill wire; otherwise open.
+- CDI trigger (pickup) input ← J5.1, its return ← J5.3. Single-wire trigger CDI (no return pin; the pickup returns through the frame = CDI ground): J5.1 only, J5.3 open, the return goes through CDI ground ← J3 − (same net). J5.2 (kill) only if the CDI has a kill wire; otherwise open.
 - CDI output → coil primary; coil primary return and plug body → CDI ground. Plug lead into the box.
 - ARM switch off, E-STOP within reach.
 
