@@ -79,10 +79,12 @@ class Arm:
         """Weld check, then K1 and Q2. On any failure, including an I2C error, both are switched off again."""
         try:
             return self._arm_steps()
-        except Exception:
+        except Exception as e:
             self._pwr.value(0)
             _sleep_ms(20)
             self._rly.value(0)
+            if isinstance(e, OSError):
+                raise ArmError("I2C error while arming (MID_SENSE): %s" % e)
             raise
 
     def _arm_steps(self):

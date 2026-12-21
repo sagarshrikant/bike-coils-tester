@@ -70,6 +70,7 @@ parts are compared to them. Plan phases around what's on hand first.
   Measurement math stays pure, so `firmware/tests/` can run it on the host with CPython.
 - Run host tests: `python3 firmware/tests/run_tests.py`, and for the web app logic `node firmware/tests/www_logic.test.js`
 - Web app (garage UI, D32): `firmware/src/www` (plain HTML/CSS/JS, no build step, no internet), served by the Pico at `/`.
+- Fake tester (no board needed): `python3 tools/fake_tester/fake_tester.py` runs the real firmware on simulated hardware and serves the web app on :8080 (control page `/sim`). See `tools/fake_tester/README.md`.
 - Deploy: `mpremote connect auto fs cp -r firmware/src/. :` then `mpremote reset`
 - Wi-Fi credentials go in `firmware/src/wifi_config.py` (gitignored). The template is
   `wifi_config.example.py`.

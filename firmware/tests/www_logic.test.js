@@ -136,6 +136,8 @@ const tests = {
     assert.match(L.plainError('arm failed: armed but the sense lines do not read live: {}'), /ARM switch ON/);
     assert.match(L.plainError('arm failed: 12V_ARMED still charged before arming (CDI capacitors): wait 10 s and try again'), /Wait 10 seconds/);
     assert.match(L.plainError('arm failed: weld check: ARM_SENSE live with K1 open (K1 welded?)'), /Do not continue/);
+    assert.match(L.plainError('arm failed: I2C error while arming (MID_SENSE): [Errno 5] EIO'), /safety lines/);
+    assert.match(L.plainError('arm failed: weld check: MID_SENSE stayed dead with Q2 on (Q2, U103 or R114?)'), /ARM switch ON/);
     assert.match(L.plainError('Load failed'), /CoilTester Wi-Fi/);
     assert.equal(L.ohms(497.63), '497.6 Ω');
     assert.equal(L.ohms(10168), '10.17 kΩ');

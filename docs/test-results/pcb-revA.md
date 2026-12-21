@@ -289,3 +289,11 @@ First pickup self-test from the app (fw 0.2.0, J7 open, 1 kΩ on J6): **FAULT**,
 - **fw 0.3.5 pattern replay works:** RPM 460, source 470, +4 / −3.3 V, pattern `p3500 g500 n3500 g500 p3500 g13000 n3500`: steady spark
   on the Splendor CDI and on 3 more digital CDIs. The TVS Pep CDI does not fire on it (it fires on the gentle short pulse).
   So two trigger types are needed: fw 0.3.6 adds the pattern as the guided test's second step ("digital"), scaled with RPM.
+
+## 2026-12-21: fake tester (no board), fw 0.3.7
+
+- `tools/fake_tester` runs the real firmware on simulated hardware. Smoke test (under Pyodide in the container) found two firmware bugs,
+  fixed in fw 0.3.7: (1) a **failed pickup self-test kept its wrong gains** (something on J7): later captures read up to 30× high; now
+  V_BIAS and gains are kept only when all ranges pass. (2) Arming with **no 12 V or the ARM switch off** showed "relay fault, tell the
+  engineer" (weld check: MID_SENSE dead); now the plain "12 V did not switch on, ARM switch ON?". An I2C error while arming now reads
+  "could not read its safety lines" instead of "arm failed: 5".

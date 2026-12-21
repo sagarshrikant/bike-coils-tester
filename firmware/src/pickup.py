@@ -98,7 +98,10 @@ class PickupInput:
 
     # --- self-test (clips open) ---
     def self_test(self, tol=SELF_TEST_TOL):
+        """Measures V_BIAS and each range gain. They are kept only if every range passes: a failed test (something
+        on J7, a fault) would otherwise leave wrong gains behind and spoil later captures."""
         results = {}
+        old_bias, old_gain = self.v_bias, dict(self.gain)
         try:
             self.calibrate_bias()
             for name in AUTO_ORDER:
@@ -133,10 +136,13 @@ class PickupInput:
                     "pass": abs(err) <= tol and (not judge_cmp or (pos_toggles and neg_toggles)),
                 }
         finally:
+            ok = len(results) == len(AUTO_ORDER) and all(v["pass"] for v in results.values())
+            v_bias = self.v_bias
+            if not ok:
+                self.v_bias, self.gain = old_bias, old_gain
             self.safe()
             self.set_thresholds(0.0)          # thresholds back at V_BIAS (harmless, comparators idle)
-        return {"ok": all(v["pass"] for v in results.values()), "v_bias": round(self.v_bias, 4),
-                "results": results}
+        return {"ok": ok, "v_bias": round(v_bias, 4), "results": results}
 
     # --- waveform capture ---
     def capture(self, n=2000, trigger_v=0.015, timeout_ms=5000, pre=50):

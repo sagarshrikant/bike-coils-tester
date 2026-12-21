@@ -564,6 +564,7 @@ def test_pickup_self_test_detects_a_wrong_divider():
     res = pu.self_test()
     assert not res["ok"] and not res["results"]["20"]["pass"], res
     assert res["results"]["100"]["pass"] and res["results"]["5"]["pass"]
+    assert pu.gain == {"100": 1.0, "20": 1.0, "5": 1.0}, pu.gain   # a failed test keeps the old gains
 
 
 def test_pickup_capture_pulse():
@@ -864,8 +865,8 @@ def test_arm_switches_off_after_an_i2c_error():
     try:
         a.arm()
         raise AssertionError("I2C error ignored")
-    except OSError:
-        pass
+    except arm.ArmError as e:
+        assert "I2C" in str(e), e
     assert sim.pwr_v == 0 and sim.rly_v == 0, sim.log
     flaky = [2]                                         # two glitches, then fine: the retry rides through
 

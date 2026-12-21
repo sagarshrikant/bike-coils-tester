@@ -162,6 +162,10 @@
     msg = msg || '';
     if (msg.includes('arm failed') && msg.includes('sense lines do not read live'))
       return 'The 12 V did not switch on. Is the 12 V supply on and the ARM switch ON?';
+    if (msg.includes('I2C error while arming'))
+      return 'The tester could not read its safety lines. Press Switch on again; if it keeps happening, tell the engineer.';
+    if (msg.includes('MID_SENSE stayed dead'))      // Q2 did not switch: no 12 V or the ARM switch is off (or Q2 failed)
+      return 'The 12 V did not switch on. Is the 12 V supply on and the ARM switch ON? If both are on, tell the engineer.';
     if (msg.includes('weld check'))
       return 'Safety check failed (relay or switch fault). Do not continue; tell the engineer: ' + msg;
     if (msg.includes('still charged'))
