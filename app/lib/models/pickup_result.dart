@@ -14,6 +14,9 @@ class PickupCapture {
   final String? first; // pos | neg
   final int? peakGapUs;
   final int? widthUs;
+  final double? areaPosVms; // lobe areas in V·ms (fw 0.3.8): independent of the swipe speed
+  final double? areaNegVms;
+  final bool? complete; // the pulse was not cut off by the capture window
   final bool clipped;
   final String? advice;
   final int? rateHz;
@@ -32,6 +35,9 @@ class PickupCapture {
     this.first,
     this.peakGapUs,
     this.widthUs,
+    this.areaPosVms,
+    this.areaNegVms,
+    this.complete,
     this.clipped = false,
     this.advice,
     this.rateHz,
@@ -55,6 +61,9 @@ class PickupCapture {
       first: j['first'] as String?,
       peakGapUs: (j['peak_gap_us'] as num?)?.toInt(),
       widthUs: (j['width_us'] as num?)?.toInt(),
+      areaPosVms: _d(j['area_pos_vms']),
+      areaNegVms: _d(j['area_neg_vms']),
+      complete: j['complete'] as bool?,
       clipped: j['clipped'] as bool? ?? false,
       advice: j['advice'] as String?,
       rateHz: (j['rate_hz'] as num?)?.toInt(),
