@@ -63,6 +63,51 @@
     return v('good', 'Pickup gives a good signal', '+' + (c.pos_peak || 0).toFixed(2) + ' V / ' + (c.neg_peak || 0).toFixed(2) + ' V.');
   };
 
+  // ---- several swipes (P-a / P-b): the pulse area (V·ms) does not depend on the swipe speed, the peak does
+  L.SWIPES = 5;
+  L.SWIPES_MIN = 3;            // fewer good swipes than this: no strength judgement
+  L.AREA_SPREAD_MAX = 40;      // % between the swipes; above it the swipes were too different (distance, direction)
+  L.AREA_LOW_BAD = 0.6;        // area against the known-good one
+  L.AREA_LOW_CHECK = 0.8;
+  L.AREA_HIGH_CHECK = 1.4;
+
+  const median = a => { const b = a.slice().sort((x, y) => x - y); const m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
+  L.swipeArea = c => Math.max(c.area_pos_vms || 0, c.area_neg_vms || 0);   // the larger lobe: robust to a cut-off tail
+
+  // caps: good captures (status ok, not clipped). Returns null when there are none.
+  L.swipeSummary = function (caps) {
+    const ok = (caps || []).filter(c => c && c.status === 'ok' && !c.clipped);
+    if (!ok.length) return null;
+    const areas = ok.map(L.swipeArea), peaks = ok.map(c => Math.max(Math.abs(c.pos_peak || 0), Math.abs(c.neg_peak || 0)));
+    const area = median(areas);
+    const firsts = ok.map(c => c.first).filter(Boolean);
+    const first = firsts.length && firsts.every(x => x === firsts[0]) ? firsts[0] : null;
+    const pick = ok.reduce((b, c) => Math.abs(L.swipeArea(c) - area) < Math.abs(L.swipeArea(b) - area) ? c : b);
+    return { n: ok.length, area_vms: area, spread_pct: area ? (Math.max(...areas) - Math.min(...areas)) / area * 100 : 0,
+      peak_max: Math.max(...peaks), first, mixed: firsts.length > 1 && !first, typical: pick };
+  };
+
+  // ref = known-good pickup {first, area_vms} or null
+  L.swipesVerdict = function (sm, ref) {
+    if (!sm) return v('bad', 'No signal', 'Nothing came out of the pickup. Swipe the steel closer and faster, then try again. Still nothing: the pickup is faulty.');
+    if (sm.peak_max < L.SIGNAL_MIN_V) return v('check', 'Weak signal', 'Only ' + sm.peak_max.toFixed(2) + ' V. Swipe closer (touch the face lightly), then try again.');
+    if (sm.mixed) return v('check', 'Swipes went both ways', 'Swipe in the same direction every time, then try again.');
+    if (ref && ref.first && sm.first && ref.first !== sm.first)
+      return v('check', 'Signal is reversed', 'The pulse starts the other way round than on the good one: the two wires are swapped, a different model, or you swiped the other way.');
+    const strength = 'Strength ' + sm.area_vms.toFixed(2) + ' V·ms (' + sm.n + ' swipes)';
+    if (sm.n < L.SWIPES_MIN) return v('check', 'Too few swipes', strength + '. Do at least ' + L.SWIPES_MIN + ' swipes to judge the strength.');
+    if (sm.spread_pct > L.AREA_SPREAD_MAX)
+      return v('check', 'Swipes too different', strength + ', but they differ by ' + Math.round(sm.spread_pct) + ' %. Swipe at the same distance each time (touching the face lightly) and try again.');
+    if (ref && ref.area_vms) {
+      const r = sm.area_vms / ref.area_vms, pct = Math.round(r * 100) + ' % of the good one';
+      if (r < L.AREA_LOW_BAD) return v('bad', 'Signal too weak', strength + ': ' + pct + '. Weak magnet, damaged pickup face or shorted turns.');
+      if (r < L.AREA_LOW_CHECK) return v('check', 'Signal a bit weak', strength + ': ' + pct + '. Check the pickup face for damage or dirt.');
+      if (r > L.AREA_HIGH_CHECK) return v('check', 'Signal stronger than the good one', strength + ': ' + pct + '. Probably a different model.');
+      return v('good', 'Pickup gives a good signal', strength + ': ' + pct + '.');
+    }
+    return v('good', 'Pickup gives a signal', strength + '. Save a known-good pickup to compare the strength.');
+  };
+
   // auto-range: start on ±5 V (most hand swipes are 0.5–3 V); next range or null when done
   L.RANGES = ['100', '20', '5'];   // least sensitive first
   L.nextRange = function (c, tried) {

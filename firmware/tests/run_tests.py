@@ -586,6 +586,7 @@ def test_pickup_capture_pulse():
     r = pu.capture_pulse(n=200)
     assert r["status"] == "ok" and r["first"] == "pos", r
     assert abs(r["pos_peak"] - 40.0) < 1.5 and abs(r["neg_peak"] + 32.0) < 1.5, r
+    assert r["area_pos_vms"] > 0 and r["area_neg_vms"] > 0 and "complete" in r, r
     assert not r["clipped"] and r["advice"] is None, r
     sim, pu = make_pu()
     sim.signal = pulse(10.0)                                  # 10 V on a 100 V range: too small
@@ -594,6 +595,36 @@ def test_pickup_capture_pulse():
     sim, pu = make_pu()
     r = pu.capture_pulse(n=50, timeout_ms=1)                  # no pulse: times out
     assert r["status"] == "no_signal", r
+
+
+def test_lobe_areas_do_not_depend_on_swipe_speed():
+    import math
+
+    def swipe(amp, n=4000, dt=20):
+        """A half-sine + lobe and a wider - lobe with the same area (the flux goes back), width ~ 1/amp."""
+        w = int(6000 / amp)
+        t = [i * dt for i in range(n)]
+        v = []
+        for x in t:
+            x -= 2000
+            if 0 <= x < w:
+                v.append(amp * math.sin(math.pi * x / w))
+            elif w <= x < 5 * w:
+                v.append(-0.25 * amp * math.sin(math.pi * (x - w) / (4 * w)))
+            else:
+                v.append(0.001)                               # a small offset left in the base level
+        return t, v
+    areas = []
+    for amp in (0.8, 1.5, 2.5):
+        t, v = swipe(amp)
+        a = pumath.lobe_areas(t, v)
+        assert a["complete"], a
+        areas.append((a["area_pos_vms"], a["area_neg_vms"]))
+    expect = 6.0 * 2 / math.pi                                # amp x width x 2/pi = 3.82 V ms whatever the speed
+    for p, n in areas:
+        assert abs(p - expect) / expect < 0.04 and abs(n - expect) / expect < 0.04, areas
+    t, v = swipe(0.8, n=500)                                   # window too short: the - lobe is cut off
+    assert not pumath.lobe_areas(t, v)["complete"]
 
 
 def test_lobe_tracker_and_j7_log():

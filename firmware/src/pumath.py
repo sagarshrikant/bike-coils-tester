@@ -160,3 +160,33 @@ class LobeTracker:
         if self._sign:
             self._close(t)
         return [self.row(i) for i in range(len(self))]
+
+
+BALANCE_TOL = 0.35           # + and - areas of a whole pulse agree within this (noise, the band left out)
+
+
+def lobe_areas(times_us, v_in, frac=0.05):
+    """Area of the positive and of the negative part of a pickup pulse, in volt-milliseconds.
+
+    By Faraday's law the area of a lobe is N x the flux change, so it does not depend on how fast the steel or
+    magnet passes: a hand swipe at any speed gives the same area, only the peak changes. Samples within frac of
+    the peak are left out, so noise and a small offset do not add up over the capture window.
+    complete = the pulse was not cut off: the signal is back inside that band at the end of the window, and the two
+    areas balance (the flux returns to where it started, so a whole pass has equal + and - areas)."""
+    n = len(v_in)
+    if n < 2:
+        return {"area_pos_vms": 0.0, "area_neg_vms": 0.0, "complete": False}
+    big = max(max(v_in), -min(v_in))
+    thr = frac * big
+    pos = neg = 0.0
+    for i in range(n - 1):
+        v = v_in[i]
+        dt = times_us[i + 1] - times_us[i]
+        if v > thr:
+            pos += v * dt
+        elif v < -thr:
+            neg -= v * dt
+    tail = max(1, n // 20)
+    quiet = all(abs(v_in[i]) <= thr for i in range(n - tail, n))
+    complete = quiet and max(pos, neg) > 0 and abs(pos - neg) <= BALANCE_TOL * max(pos, neg)
+    return {"area_pos_vms": round(pos / 1000, 3), "area_neg_vms": round(neg / 1000, 3), "complete": complete}

@@ -297,3 +297,7 @@ First pickup self-test from the app (fw 0.2.0, J7 open, 1 kΩ on J6): **FAULT**,
   V_BIAS and gains are kept only when all ranges pass. (2) Arming with **no 12 V or the ARM switch off** showed "relay fault, tell the
   engineer" (weld check: MID_SENSE dead); now the plain "12 V did not switch on, ARM switch ON?". An I2C error while arming now reads
   "could not read its safety lines" instead of "arm failed: 5".
+- fw 0.3.8 (at home, no hardware): captures report the **lobe areas** (V·ms), which do not depend on the swipe speed (Faraday); the web
+  app's signal step takes **5 swipes** and judges the median area against the known-good pickup. Host tests (Pyodide) and a jsdom
+  click-through pass. **To check in the garage:** golden pickup, 5 slow and 5 fast swipes: the areas should agree within about 15 %
+  while the peaks differ by 2× or more; then save it as known-good and test a suspect pickup.

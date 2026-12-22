@@ -33,6 +33,31 @@ const tests = {
     assert.equal(L.signalVerdict(c, { first: 'neg' }).title, 'Signal is reversed');
     assert.equal(L.signalVerdict(c, { first: 'pos' }).level, 'good');
   },
+  'swipes: the area summary ignores the speed'() {
+    const cap = (peak, area, first = 'pos') => ({ status: 'ok', clipped: false, pos_peak: peak, neg_peak: -peak / 4, first, area_pos_vms: area, area_neg_vms: area * 0.97 });
+    const caps = [cap(0.9, 3.8), cap(2.4, 3.9), cap(1.5, 3.7), cap(1.1, 3.85), cap(2.0, 3.75)];
+    const sm = L.swipeSummary(caps.concat([{ status: 'ok', clipped: true }, { status: 'no_signal' }]));
+    assert.equal(sm.n, 5);
+    assert.equal(sm.area_vms, 3.8);
+    assert.ok(sm.spread_pct < 6);
+    assert.equal(sm.first, 'pos');
+    assert.equal(L.swipeArea(sm.typical), 3.8);
+    assert.equal(L.swipesVerdict(sm).level, 'good');
+    assert.equal(L.swipesVerdict(sm, { first: 'pos', area_vms: 3.9 }).level, 'good');
+    assert.equal(L.swipesVerdict(sm, { first: 'pos', area_vms: 5.5 }).title, 'Signal a bit weak');
+    assert.equal(L.swipesVerdict(sm, { first: 'pos', area_vms: 8 }).level, 'bad');
+    assert.equal(L.swipesVerdict(sm, { first: 'pos', area_vms: 2.5 }).level, 'check');
+    assert.equal(L.swipesVerdict(sm, { first: 'neg' }).title, 'Signal is reversed');
+  },
+  'swipes: none, weak, mixed direction, too few, too different'() {
+    const cap = (peak, area, first = 'pos') => ({ status: 'ok', pos_peak: peak, neg_peak: -0.1, first, area_pos_vms: area });
+    assert.equal(L.swipeSummary([{ status: 'no_signal' }]), null);
+    assert.equal(L.swipesVerdict(null).title, 'No signal');
+    assert.equal(L.swipesVerdict(L.swipeSummary([cap(0.2, 1), cap(0.25, 1), cap(0.2, 1)])).title, 'Weak signal');
+    assert.equal(L.swipesVerdict(L.swipeSummary([cap(1, 3), cap(1, 3, 'neg'), cap(1, 3)])).title, 'Swipes went both ways');
+    assert.equal(L.swipesVerdict(L.swipeSummary([cap(1, 3), cap(1, 3)])).title, 'Too few swipes');
+    assert.equal(L.swipesVerdict(L.swipeSummary([cap(1, 2), cap(1, 3), cap(1, 4)])).title, 'Swipes too different');
+  },
   'auto-range follows the advice and does not bounce'() {
     const cap = (range, advice) => ({ status: 'ok', range, advice });
     assert.equal(L.nextRange(cap('5', 'clipped: use a higher range'), ['5']), '20');

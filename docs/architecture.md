@@ -105,10 +105,16 @@ Capture result (P4 / P6):
 {"ok": true, "status": "ok",           // ok | no_signal (nothing crossed the trigger within timeout_s)
  "range": "5", "full_scale_v": 5.05, "load": "none", "self_tested": true,
  "pos_peak": 1.37, "neg_peak": -0.285, "first": "pos", "peak_gap_us": 1080, "width_us": 18000,
+ "area_pos_vms": 3.8, "area_neg_vms": 3.7, "complete": true,   // lobe areas in V·ms (fw 0.3.8): independent of the swipe speed
  "clipped": false, "advice": null,     // or "small: use a more sensitive range and flick again", "clipped: ..."
  "rate_hz": 57000, "samples": 2050,
  "wave": {"t_us": [0, 35, ...], "v": [0.01, 0.02, ...]}}   // at most 400 points, min/max per bucket (peaks kept)
 ```
+
+The lobe areas are N × the flux change (Faraday), so a hand swipe at any speed gives the same area; only the peak changes.
+`complete` = the pulse was not cut off by the window (signal quiet at the end and + / − areas within 35 %). The garage web app
+takes 5 swipes, uses the median of the larger area per swipe as the "strength", and compares it with the saved known-good pickup
+(good 80–140 %, bad below 60 %; swipes more than 40 % apart: swipe again).
 
 App: `app/lib/screens/pickup_screen.dart` (Pickup coil tests, opened from the resistance screen's chart icon) uses these routes; auto-range is done in the app (`logic/pickup_range.dart`), one new flick per range step.
 

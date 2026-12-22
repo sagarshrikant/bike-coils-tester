@@ -190,7 +190,8 @@
       h('div', { class: 'card' }, h('label', { class: 'switch' },
         h('span', null, h('b', null, 'Engineer mode'), h('br'), h('span', { class: 'muted' }, 'Show technical numbers and manual controls')), eng)),
       h('div', { class: 'card' }, h('h2', null, 'Known-good pickup'),
-        ref ? h('p', null, (ref.name || 'unnamed') + ': ' + L.ohms(ref.ohms) + (ref.first ? ', pulse starts ' + (ref.first === 'pos' ? 'positive' : 'negative') : ''))
+        ref ? h('p', null, (ref.name || 'unnamed') + ': ' + L.ohms(ref.ohms) + (ref.first ? ', pulse starts ' + (ref.first === 'pos' ? 'positive' : 'negative') : '') +
+          (ref.area_vms ? ', strength ' + ref.area_vms.toFixed(2) + ' V·ms' : ''))
           : h('p', { class: 'muted' }, 'None saved. After testing a good pickup, press "Save as known-good" on the result.'),
         ref ? btn('Forget it', () => { delete refs.pickup; save('refs', refs); settings(); }, 'secondary') : null),
       prefs.engineer ? h('div', { class: 'card' }, h('h2', null, 'Clip zero (J6)'),
@@ -210,7 +211,7 @@
 
   // ---------------------------------------------------------------- pickup coil flow
   function pickupFlow() {
-    const st = { name: '', res: null, flex: null, signal: null, cap: null, rawRes: null, rawFlex: null };
+    const st = { name: '', res: null, flex: null, signal: null, cap: null, rawRes: null, rawFlex: null, caps: [], sum: null };
     const N = 4;
 
     function start() {
@@ -286,33 +287,41 @@
       const canvas = done && st.cap && st.cap.status === 'ok' ? h('canvas', { class: 'wave' }) : null;
       render(...page('STEP 4 OF ' + N, 'Signal test'),
         h('div', { class: 'card' }, h('p', { class: 'instr' }, 'Plug the pickup into ', sock('J7'), '.'),
-          h('p', null, 'Press Start, then swipe a screwdriver tip or a magnet quickly past the face of the pickup, about 2–5 mm away.')),
+          h('p', null, 'Press Start, then swipe a screwdriver tip or a magnet past the face of the pickup, touching it lightly. ' +
+            'The tester asks for ' + L.SWIPES + ' swipes: always the same direction.')),
         prefs.engineer ? h('div', { class: 'grid2' }, range, load) : null,
         err ? errorBox(err) : null,
-        done ? verdictCard(st.signal, st.cap ? Object.assign({}, st.cap, { wave: '(' + ((st.cap.wave || {}).v || []).length + ' points)' }) : null) : null,
+        done ? verdictCard(st.signal, st.caps && st.caps.length ? { swipes: st.caps.map(c => ({ range: c.range, pos_peak: c.pos_peak, neg_peak: c.neg_peak,
+          first: c.first, area_pos_vms: c.area_pos_vms, area_neg_vms: c.area_neg_vms, complete: c.complete })),
+          summary: st.sum && Object.assign({}, st.sum, { typical: undefined }) } : st.cap) : null,
         canvas,
         btn(done ? 'Try again' : 'Start', () => capture(prefs.engineer ? range.value : 'auto', prefs.engineer ? load.value : 'none'), done ? 'secondary' : ''),
         done ? btn('See the result', result) : h('button', { class: 'link', onclick: result }, 'Skip'));
       if (canvas) drawWave(canvas, st.cap);
     }
+    // L.SWIPES captures on one range; the range settles on the first swipe (auto), a clipped swipe moves it up
     async function capture(rangeSel, load) {
       const timeoutS = 15;
       let range = rangeSel === 'auto' ? '5' : rangeSel;
-      const tried = [];
-      let best = null;
+      const tried = [range];
+      const caps = [];
+      let last = null;
       try {
-        for (;;) {
-          tried.push(range);
+        for (let tries = 0; caps.length < L.SWIPES && tries < 2 * L.SWIPES + 3; tries++) {
           render(...page('STEP 4 OF ' + N, 'Signal test'),
-            busyCard(tried.length === 1 ? 'Swipe past the pickup now' : 'Once more: swipe past the pickup again', timeoutS));
+            busyCard('Swipe ' + (caps.length + 1) + ' of ' + L.SWIPES + ': swipe past the pickup now', timeoutS),
+            h('p', { class: 'muted' }, 'Same direction every time, touching the face lightly. ' + '✔'.repeat(caps.length)));
           const c = await api('POST', '/api/v1/pickup/capture?range=' + range + '&load=' + load + '&timeout_s=' + timeoutS, (timeoutS + 10) * 1000);
-          if (c.status === 'ok' && !c.clipped) best = c;
-          st.cap = c.clipped && best ? best : c;
+          last = c;
+          if (c.status !== 'ok') break;                     // no swipe in time: judge what there is
           const next = rangeSel === 'auto' ? L.nextRange(c, tried) : null;
-          if (!next) break;
-          range = next;
+          if (next && (c.clipped || !caps.length)) { tried.push(next); range = next; continue; }
+          if (!c.clipped) caps.push(c);
         }
-        st.signal = L.signalVerdict(st.cap, refs.pickup);
+        st.caps = caps;
+        st.sum = L.swipeSummary(caps);
+        st.cap = st.sum ? st.sum.typical : last;
+        st.signal = L.swipesVerdict(st.sum, refs.pickup);
         stepSignal(true);
       } catch (e) { stepSignal(false, e); }
     }
@@ -331,7 +340,9 @@
         items.length ? items.map(x => h('div', null, h('div', { class: 'steps' }, x.step.toUpperCase()), verdictCard(x.v))) : h('p', null, 'No test was done.'),
         items.length ? btn('Save result', e => { saveReport('Pickup coil', st.name, level, items); e.target.disabled = true; e.target.textContent = 'Saved ✔'; }, 'good') : null,
         canRef ? btn('Save as known-good pickup', e => {
-          refs.pickup = { name: st.name, ohms: st.rawRes.ohms, first: st.cap && st.cap.status === 'ok' ? st.cap.first : null };
+          const sm = st.sum;                               // the strength is kept only from a clean set of swipes
+          refs.pickup = { name: st.name, ohms: st.rawRes.ohms, first: sm ? sm.first : null,
+            area_vms: sm && sm.n >= L.SWIPES_MIN && sm.spread_pct <= L.AREA_SPREAD_MAX ? sm.area_vms : null };
           save('refs', refs);
           e.target.disabled = true; e.target.textContent = 'Saved as the reference ✔';
         }, 'secondary') : null,

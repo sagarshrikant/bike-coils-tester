@@ -248,6 +248,8 @@ class PickupInput:
             if r < lo or r > hi:
                 clipped = True
         res = pumath.analyze(times, v_in)
+        if res.get("status") == "ok":
+            res.update(pumath.lobe_areas(times, v_in))
         fs = pumath.full_scale(r_b)
         if keep_samples:
             res["times_us"] = times

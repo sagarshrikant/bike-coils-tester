@@ -166,7 +166,8 @@ def j7_volts(t_us):
         amp = _swipe_amp(int(k))
         width = 6000 / amp                        # a faster swipe is bigger and shorter
         sign = 1 if j7 == "swipe" else -1
-        return sign * (half_sine(t, 300000, width, amp) - half_sine(t, 300000 + width, width * 1.5, 0.22 * amp))
+        # the - lobe is wider and lower with the same area (the flux returns): area = amp x width x 2/pi, speed-free
+        return sign * (half_sine(t, 300000, width, amp) - half_sine(t, 300000 + width, width * 4, 0.25 * amp))
     if j7 == "rig":                               # the service rig at about 460 RPM (J7 log, 2026-12-20)
         t = t_us % 130000
         return (half_sine(t, 0, 3500, 3.8) - half_sine(t, 4000, 3500, 3.7) + half_sine(t, 8000, 3500, 3.7)
