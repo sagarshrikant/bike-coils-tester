@@ -342,7 +342,7 @@ def build(port):
         return {"v_out": 0.0, "v_amp_pos": round(tg.v_pos, 2), "v_amp_neg": round(-tg.v_neg, 2), "v_armed": 12.1}
 
     session = cdi.CdiSession(a, tg, readback)
-    srv = app.build(meter, {"mode": "fake", "ip": lan_ip()}, pu, session, os.path.join(SRC, "www"))
+    srv = app.build(meter, {"mode": "fake", "ip": lan_ip()}, pu, session, os.path.join(SRC, "www"), pickup_selftest_at_boot=True)
 
     @srv.route("GET", "/sim")
     async def sim(q, body):

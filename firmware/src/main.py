@@ -48,7 +48,7 @@ async def main():
     cdi = CdiSession(arm, tg, readback, wdog.start, wdog.feed)
 
     mode, ip = await net.connect(led)
-    srv = app.build(meter, {"mode": mode, "ip": ip}, pickup, cdi, WEB_DIR)
+    srv = app.build(meter, {"mode": mode, "ip": ip}, pickup, cdi, WEB_DIR, pickup_selftest_at_boot=True)
     await srv.serve(port=80)
     asyncio.create_task(cdi.supervise())
     led.on()

@@ -134,20 +134,19 @@
     const has = f => !info || (info.features || []).includes(f);
     render(
       h('h1', null, 'What do you want to test?'),
-      h('button', { class: 'tile', onclick: () => pickupFlow(), disabled: !has('pickup') },
-        h('div', { class: 'ico' }, '🧲'),
-        h('div', null, h('div', { class: 't' }, 'Pickup coil'), h('div', { class: 's' }, 'Wire, bend and signal test'))),
-      h('button', { class: 'tile', onclick: () => cdiFlow(), disabled: !has('cdi') },
-        h('div', { class: 'ico' }, '⚡'),
-        h('div', null, h('div', { class: 't' }, 'DC-CDI + ignition coil'), h('div', { class: 's' }, 'Spark test at several speeds'))),
-      h('button', { class: 'tile', disabled: true },
-        h('div', { class: 'ico' }, '🔌'),
-        h('div', null, h('div', { class: 't' }, 'AC-CDI'), h('div', { class: 's' }, 'Coming later'))),
-      h('button', { class: 'tile', onclick: reports },
-        h('div', { class: 'ico' }, '📋'),
-        h('div', null, h('div', { class: 't' }, 'Saved results'), h('div', { class: 's' }, load('reports', []).length + ' saved on this phone'))),
-      h('button', { class: 'link', onclick: settings }, 'Settings'),
-      info ? h('p', { class: 'muted' }, 'Tester firmware ' + info.fw_version) : null);
+      tile('pickup', 'blue', 'Pickup coil', 'Wire, bend and signal test', () => pickupFlow(), !has('pickup')),
+      tile('cdi', 'amber', 'DC-CDI + ignition coil', 'Spark test at several speeds', () => cdiFlow(), !has('cdi')),
+      tile('ac', 'grey', 'AC-CDI', 'Coming later', null, true),
+      tile('reports', '', 'Saved results', load('reports', []).length + ' saved on this phone', reports),
+      tile('settings', 'grey', 'Settings', 'Known-good pickup, engineer mode', settings),
+      info ? h('p', { class: 'muted center' }, 'Tester firmware ' + info.fw_version) : null);
+  }
+
+  function tile(icon, color, title, sub, go, disabled) {
+    return h('button', { class: 'tile', onclick: go, disabled },
+      h('div', { class: 'ico ' + color, html: Illus.ICONS[icon] }),
+      h('div', { class: 'grow' }, h('div', { class: 't' }, title), h('div', { class: 's' }, sub)),
+      disabled ? null : h('span', { class: 'chev' }, '›'));
   }
 
   function page(stepText, title) {
@@ -209,34 +208,76 @@
           : h('p', { class: 'muted' }, 'Not connected')));
   }
 
-  // ---------------------------------------------------------------- pickup coil flow
+  // ---------------------------------------------------------------- pickup coil: one hub, three tests in any order
+  // The CH-PU self-test needs J7 empty. The firmware runs it at power-up; the app repeats it quietly when the hub
+  // opens if it has not passed, so the user only hears about it when it fails.
+  let puReady = null;             // true / false / null (not known)
+  let puCheck = null;             // the self-test in flight
+  function checkPickupInput(force) {
+    if (puCheck) return puCheck;
+    if (puReady === true && !force) return Promise.resolve(true);
+    puCheck = api('POST', '/api/v1/pickup/selftest', 15000)
+      .then(s => { puReady = L.selfTestVerdict(s).level === 'good'; return puReady; })
+      .catch(() => { puReady = false; return false; })
+      .finally(() => { puCheck = null; });
+    return puCheck;
+  }
+  const chip = v => h('span', { class: 'chip ' + (v ? v.level : '') }, v ? (v.level === 'good' ? 'GOOD' : v.level === 'bad' ? 'BAD' : 'CHECK') : 'NOT DONE');
+  const illus = svg => h('div', { class: 'illus', html: svg });
+
   function pickupFlow() {
     const st = { name: '', res: null, flex: null, signal: null, cap: null, rawRes: null, rawFlex: null, caps: [], sum: null };
-    const N = 4;
 
-    function start() {
-      const name = h('input', { placeholder: 'e.g. Pulsar 150, pickup #2', value: st.name });
-      render(...page(null, 'Pickup coil test'),
-        h('div', { class: 'card' },
-          h('label', { class: 'field' }, h('b', null, 'Bike / pickup name '), h('span', { class: 'muted' }, '(optional)'), name),
-          h('ol', { class: 'do' },
-            h('li', null, 'Unplug the pickup from the bike.'),
-            h('li', null, 'Clean its connector if it is dirty or green.'))),
-        btn('Start', () => { st.name = name.value.trim(); stepRes(); }));
+    function hub() {
+      const name = h('input', { class: 'name', placeholder: 'Bike / pickup name (optional)', value: st.name,
+        oninput: e => { st.name = e.target.value.trim(); } });
+      const tests = [
+        { jack: 'J6', title: 'Wire check', sub: 'Coil resistance: open, short or wrong', v: st.res, go: () => stepRes() },
+        { jack: 'J6', title: 'Bend test', sub: '30 s: finds a broken wire or loose plug', v: st.flex, go: () => stepFlex() },
+        { jack: 'J7', title: 'Signal test', sub: '5 swipes: strength and polarity', v: st.signal, go: () => stepSignal() },
+      ];
+      const ready = h('div');
+      render(...page(null, 'Pickup coil'),
+        illus(Illus.pickup({ rotor: true, scope: true })),
+        name,
+        h('p', { class: 'muted' }, 'Unplug the pickup from the bike and clean its plug. Then pick a test, in any order:'),
+        tests.map(t => h('button', { class: 'tile', onclick: t.go },
+          h('span', { class: 'jack' }, t.jack),
+          h('div', { class: 'grow' }, h('div', { class: 't' }, t.title), h('div', { class: 's' }, t.sub)),
+          chip(t.v))),
+        ready,
+        btn('See the result', result, '', !tests.some(t => t.v)),
+        h('button', { class: 'link', onclick: goHome }, 'Home'));
+      const showReady = () => {
+        ready.textContent = '';
+        if (puReady === false) add(ready, h('div', { class: 'note warn' },
+          h('span', { class: 'grow' }, 'Signal input not ready: unplug everything from ', sock('J7'), ', then check again.'),
+          h('button', { class: 'chip', onclick: () => { ready.textContent = ''; add(ready, h('p', { class: 'muted' }, 'Checking the signal input…')); checkPickupInput(true).then(showReady); } }, 'CHECK')));
+      };
+      showReady();
+      (info ? Promise.resolve() : checkConn()).then(() => {   // the tester runs the self-test at power-up: use that first
+        if (puReady == null && info && info.pickup_ready != null) puReady = info.pickup_ready;
+        return puReady === true ? true : checkPickupInput();
+      }).then(() => { if (ready.isConnected) showReady(); });
     }
+    const back = () => h('button', { class: 'link', onclick: hub }, '‹ All pickup tests');
+    const done = () => btn('Done', hub);
 
+    // J6: resistance
     function stepRes(result, err) {
-      render(...page('STEP 1 OF ' + N, 'Wire check'),
-        h('div', { class: 'card' }, h('p', { class: 'instr' }, 'Clip the two pickup wires to ', sock('J6'), ' (the resistance clips).'),
-          h('p', { class: 'muted' }, 'Either way round.')),
+      render(...page('J6 · Wire check', 'Clip the pickup to J6'),
+        illus(Illus.pickup({ dest: 'J6' })),
+        h('p', { class: 'muted' }, 'The two pickup wires to the ', sock('J6'), ' clips, either way round.'),
         err ? errorBox(err) : null,
         result ? verdictCard(st.res, st.rawRes) : null,
+        result ? done() : null,
         btn(result ? 'Measure again' : 'Measure', measureRes, result ? 'secondary' : ''),
-        result ? btn('Next', () => stepFlex()) : h('button', { class: 'link', onclick: () => stepFlex() }, 'Skip this step'));
+        back());
     }
     async function measureRes() {
-      render(...page('STEP 1 OF ' + N, 'Wire check'), busyCard('Measuring…'));
+      render(...page('J6 · Wire check', 'Measuring…'), busyCard('Reading the coil…'));
       try {
+        if (puCheck) await puCheck;                      // the quiet J7 self-check holds the tester for 2 s
         const r = await api('GET', '/api/v1/resistance?range=auto', 10000);
         st.rawRes = r;
         st.res = L.resistanceVerdict(r, refs.pickup);
@@ -244,60 +285,64 @@
       } catch (e) { stepRes(false, e); }
     }
 
-    function stepFlex(done, err) {
+    // J6: bend while reading
+    function stepFlex(result, err) {
       const secs = 30;
-      render(...page('STEP 2 OF ' + N, 'Bend test'),
-        h('div', { class: 'card' }, h('p', { class: 'instr' }, 'Keep the pickup on ', sock('J6'), '.'),
-          h('p', null, 'Press Start, then for ' + secs + ' seconds bend the wire:'),
-          h('ol', { class: 'do' }, h('li', null, 'where it leaves the coil body,'), h('li', null, 'along the wire,'), h('li', null, 'at the plug.'))),
+      render(...page('J6 · Bend test', 'Bend the wire for 30 s'),
+        illus(Illus.pickup({ dest: 'J6', bend: true })),
+        h('p', { class: 'muted' }, 'Keep the pickup on ', sock('J6'), '. Press Start, then bend the wire where it leaves the coil, along the wire and at the plug.'),
         err ? errorBox(err) : null,
-        done ? verdictCard(st.flex, st.rawFlex) : null,
-        btn(done ? 'Bend test again' : 'Start', async () => {
-          render(...page('STEP 2 OF ' + N, 'Bend test'), busyCard('Bend the wire now…', secs));
+        result ? verdictCard(st.flex, st.rawFlex) : null,
+        result ? done() : null,
+        btn(result ? 'Bend test again' : 'Start', async () => {
+          if (puCheck) await puCheck;
+          render(...page('J6 · Bend test', 'Bend the wire now'), illus(Illus.pickup({ dest: 'J6', bend: true })), busyCard('Keep bending…', secs));
           try {
             const f = await api('POST', '/api/v1/resistance/flex?seconds=' + secs, (secs + 15) * 1000);
             st.rawFlex = f;
             st.flex = L.flexVerdict(f);
             stepFlex(true);
           } catch (e) { stepFlex(false, e); }
-        }, done ? 'secondary' : ''),
-        done ? btn('Next', () => stepSelfTest()) : h('button', { class: 'link', onclick: () => stepSelfTest() }, 'Skip this step'));
+        }, result ? 'secondary' : ''),
+        back());
     }
 
-    function stepSelfTest(err) {
-      render(...page('STEP 3 OF ' + N, 'Signal test: get ready'),
-        h('div', { class: 'card' }, h('p', { class: 'instr' }, 'Unplug everything from ', sock('J7'), '.'),
-          h('p', { class: 'muted' }, 'The tester checks itself first (2 seconds).')),
-        err ? errorBox(err) : null,
-        btn('Check the tester', async () => {
-          render(...page('STEP 3 OF ' + N, 'Signal test: get ready'), busyCard('Checking the tester…'));
-          try {
-            const s = await api('POST', '/api/v1/pickup/selftest', 15000);
-            const v = L.selfTestVerdict(s);
-            if (v.level !== 'good') return stepSelfTest(new Error(v.detail));
-            stepSignal();
-          } catch (e) { stepSelfTest(e); }
-        }),
-        h('button', { class: 'link', onclick: result }, 'Skip the signal test'));
-    }
-
-    function stepSignal(done, err) {
+    // J7: signal. The self-test must have passed first (J7 empty); it normally already has.
+    async function stepSignal(result, err) {
+      if (puReady == null && info && info.pickup_ready != null) puReady = info.pickup_ready;
+      if (!result && !err && puReady !== true) {
+        render(...page('J7 · Signal test', 'One moment'), busyCard('Checking the signal input…'));
+        if (!(await checkPickupInput())) return stepSelfTest();
+      }
       const range = h('select', null, ['auto', '5', '20', '100'].map(r => h('option', { value: r }, r === 'auto' ? 'Range: auto' : 'Range: ±' + r + ' V')));
       const load = h('select', null, [['none', 'No load'], ['10k', 'Load 10 kΩ'], ['1k', 'Load 1 kΩ']].map(x => h('option', { value: x[0] }, x[1])));
-      const canvas = done && st.cap && st.cap.status === 'ok' ? h('canvas', { class: 'wave' }) : null;
-      render(...page('STEP 4 OF ' + N, 'Signal test'),
-        h('div', { class: 'card' }, h('p', { class: 'instr' }, 'Plug the pickup into ', sock('J7'), '.'),
-          h('p', null, 'Press Start, then swipe a screwdriver tip or a magnet past the face of the pickup, touching it lightly. ' +
-            'The tester asks for ' + L.SWIPES + ' swipes: always the same direction.')),
+      const canvas = result && st.cap && st.cap.status === 'ok' ? h('canvas', { class: 'wave' }) : null;
+      render(...page('J7 · Signal test', result ? 'Signal' : 'Plug the pickup into J7'),
+        result ? null : illus(Illus.pickup({ dest: 'J7', rotor: true, scope: true })),
+        result ? null : h('p', { class: 'muted' }, 'Press Start, then swipe a screwdriver tip or a magnet past the face, touching it lightly: ' +
+          L.SWIPES + ' swipes, always the same direction.'),
         prefs.engineer ? h('div', { class: 'grid2' }, range, load) : null,
         err ? errorBox(err) : null,
-        done ? verdictCard(st.signal, st.caps && st.caps.length ? { swipes: st.caps.map(c => ({ range: c.range, pos_peak: c.pos_peak, neg_peak: c.neg_peak,
+        result ? verdictCard(st.signal, st.caps && st.caps.length ? { swipes: st.caps.map(c => ({ range: c.range, pos_peak: c.pos_peak, neg_peak: c.neg_peak,
           first: c.first, area_pos_vms: c.area_pos_vms, area_neg_vms: c.area_neg_vms, complete: c.complete })),
           summary: st.sum && Object.assign({}, st.sum, { typical: undefined }) } : st.cap) : null,
         canvas,
-        btn(done ? 'Try again' : 'Start', () => capture(prefs.engineer ? range.value : 'auto', prefs.engineer ? load.value : 'none'), done ? 'secondary' : ''),
-        done ? btn('See the result', result) : h('button', { class: 'link', onclick: result }, 'Skip'));
+        result ? done() : null,
+        btn(result ? 'Swipe again' : 'Start', () => capture(prefs.engineer ? range.value : 'auto', prefs.engineer ? load.value : 'none'), result ? 'secondary' : ''),
+        back());
       if (canvas) drawWave(canvas, st.cap);
+    }
+    function stepSelfTest(err) {
+      render(...page('J7 · Signal test', 'Unplug J7 for a moment'),
+        h('div', { class: 'card' }, h('p', { class: 'instr' }, 'Unplug everything from ', sock('J7'), ', then press Check.'),
+          h('p', { class: 'muted' }, 'The tester checks its signal input (2 seconds). Then plug the pickup in.')),
+        err ? errorBox(err) : null,
+        btn('Check', async () => {
+          render(...page('J7 · Signal test', 'Checking'), busyCard('Checking the signal input…'));
+          if (await checkPickupInput(true)) stepSignal();
+          else stepSelfTest(new Error(L.selfTestVerdict(null).detail));
+        }),
+        back());
     }
     // L.SWIPES captures on one range; the range settles on the first swipe (auto), a clipped swipe moves it up
     async function capture(rangeSel, load) {
@@ -308,9 +353,11 @@
       let last = null;
       try {
         for (let tries = 0; caps.length < L.SWIPES && tries < 2 * L.SWIPES + 3; tries++) {
-          render(...page('STEP 4 OF ' + N, 'Signal test'),
-            busyCard('Swipe ' + (caps.length + 1) + ' of ' + L.SWIPES + ': swipe past the pickup now', timeoutS),
-            h('p', { class: 'muted' }, 'Same direction every time, touching the face lightly. ' + '✔'.repeat(caps.length)));
+          render(...page('J7 · Signal test', 'Swipe ' + (caps.length + 1) + ' of ' + L.SWIPES),
+            illus(Illus.pickup({ dest: 'J7', rotor: true, scope: true })),
+            busyCard('Swipe past the pickup now', timeoutS),
+            h('div', { class: 'dots' }, '●'.repeat(caps.length) + '○'.repeat(L.SWIPES - caps.length)),
+            h('p', { class: 'muted center' }, 'Same direction every time, touching the face lightly.'));
           const c = await api('POST', '/api/v1/pickup/capture?range=' + range + '&load=' + load + '&timeout_s=' + timeoutS, (timeoutS + 10) * 1000);
           last = c;
           if (c.status !== 'ok') break;                     // no swipe in time: judge what there is
@@ -337,8 +384,9 @@
       render(...page(null, 'Pickup coil result'),
         st.name ? h('p', { class: 'muted' }, st.name) : null,
         h('div', { class: 'result-banner ' + level }, level === 'good' ? 'GOOD' : level === 'bad' ? 'BAD' : 'CHECK'),
-        items.length ? items.map(x => h('div', null, h('div', { class: 'steps' }, x.step.toUpperCase()), verdictCard(x.v))) : h('p', null, 'No test was done.'),
-        items.length ? btn('Save result', e => { saveReport('Pickup coil', st.name, level, items); e.target.disabled = true; e.target.textContent = 'Saved ✔'; }, 'good') : null,
+        items.map(x => h('div', null, h('div', { class: 'steps' }, x.step), verdictCard(x.v))),
+        items.length < 3 ? h('p', { class: 'muted' }, 'Not done: ' + ['Wire check', 'Bend test', 'Signal test'].filter(n => !items.some(x => x.step === n)).join(', ') + '.') : null,
+        btn('Save result', e => { saveReport('Pickup coil', st.name, level, items); e.target.disabled = true; e.target.textContent = 'Saved ✔'; }, 'good'),
         canRef ? btn('Save as known-good pickup', e => {
           const sm = st.sum;                               // the strength is kept only from a clean set of swipes
           refs.pickup = { name: st.name, ohms: st.rawRes.ohms, first: sm ? sm.first : null,
@@ -347,10 +395,10 @@
           e.target.disabled = true; e.target.textContent = 'Saved as the reference ✔';
         }, 'secondary') : null,
         btn('Test another pickup', pickupFlow, 'secondary'),
-        h('button', { class: 'link', onclick: goHome }, 'Home'));
+        h('button', { class: 'link', onclick: hub }, '‹ Back to the tests'));
     }
 
-    start();
+    hub();
   }
 
   function drawWave(canvas, c) {
@@ -423,63 +471,63 @@
   }
 
   // ---------------------------------------------------------------- DC-CDI + coil spark test
+  const SAFETY_VALID_MS = 12 * 3600 * 1000;     // the safety checklist is asked again after this
   function cdiFlow() {
     const st = { name: '', plan: L.sparkStart(), stopped: false };
 
+    // one screen: wiring picture, name, and the safety checklist (asked once a day, then shown as done)
     function start() {
-      const name = h('input', { placeholder: 'e.g. Pulsar 150 CDI', value: st.name });
-      render(...page(null, 'DC-CDI spark test'),
-        h('div', { class: 'card' },
-          h('label', { class: 'field' }, h('b', null, 'Bike / CDI name '), h('span', { class: 'muted' }, '(optional)'), name),
-          h('p', null, 'For DC-CDI units (powered from 12 V). AC-CDI units cannot be tested yet.'),
-          h('p', null, 'You need: an ignition coil, a spark plug in a closed box, the 12 V supply.')),
-        btn('Start', () => { st.name = name.value.trim(); safety(); }));
-    }
-
-    function safety() {
+      const fresh = Date.now() - load('safetyAt', 0) < SAFETY_VALID_MS;
+      const name = h('input', { class: 'name', placeholder: 'Bike / CDI name (optional)', value: st.name,
+        oninput: e => { st.name = e.target.value.trim(); } });
       const items = [
-        'The spark plug is inside a closed, non-metal box, at least 30 cm from the tester and the phone.',
-        'The 12 V supply has its current limit at 1–2 A (or a battery with a 5 A fuse).',
-        'The tester runs from a power bank or charger, NOT from a laptop USB.',
-        'The ARM switch is OFF while you connect wires.',
+        'Spark plug inside a closed, non-metal box, at least 30 cm from the tester and the phone.',
+        '12 V supply current limit 1–2 A (or a battery with a 5 A fuse).',
+        'Tester powered from a power bank or charger, NOT a laptop USB.',
+        'ARM switch OFF while connecting wires.',
         'Nobody touches the CDI, coil or plug wires while testing.',
       ];
       const boxes = items.map(() => h('input', { type: 'checkbox', onchange: upd }));
-      const next = btn('Next', wiring, '', true);
-      function upd() { next.disabled = !boxes.every(b => b.checked); }
-      render(...page('STEP 1 OF 4', 'Safety first'),
-        h('div', { class: 'card' }, items.map((t, i) => h('label', { class: 'tick' }, boxes[i], h('span', null, t)))),
-        next);
-    }
-
-    function wiring() {
-      render(...page('STEP 2 OF 4', 'Connect (power OFF)'),
-        h('div', { class: 'card' }, h('ol', { class: 'do' },
-          h('li', null, 'CDI ', h('b', null, '+12 V'), ' wire → ', sock('J3 +'), '.  CDI ', h('b', null, 'ground'), ' → ', sock('J3 −'), '.'),
-          h('li', null, 'CDI ', h('b', null, 'pickup input'), ' → ', sock('J5 pin 1'), '.  ', sock('J5 pin 3'), ' → CDI ground.'),
-          h('li', null, 'Leave ', sock('J5 pin 2'), ' free, unless the CDI has a kill wire.'),
-          h('li', null, 'CDI ', h('b', null, 'output'), ' → ignition coil primary. Coil ground → CDI ground.'),
-          h('li', null, 'Plug lead into the box. Plug body to the coil ground.'),
-          h('li', null, '12 V supply into ', sock('J1'), '.'))),
-        btn('All connected', () => armStep()));
+      const go = btn('Next: switch on', () => { if (!fresh) save('safetyAt', Date.now()); armStep(); }, '', !fresh);
+      function upd() { go.disabled = !boxes.every(x => x.checked); }
+      const at = new Date(load('safetyAt', 0));
+      render(...page(null, 'DC-CDI spark test'),
+        illus(Illus.cdi()),
+        name,
+        h('details', { class: 'how', open: !fresh },
+          h('summary', null, 'How to connect (everything OFF)'),
+          h('ol', { class: 'do' },
+            h('li', null, 'CDI ', h('b', null, '+12 V'), ' → ', sock('J3 +'), ', CDI ', h('b', null, 'ground'), ' → ', sock('J3 −'), '.'),
+            h('li', null, 'CDI ', h('b', null, 'pickup input'), ' → ', sock('J5.1'), '. ', sock('J5.3'), ' → CDI ground only if the CDI has a second pickup pin.'),
+            h('li', null, sock('J5.2'), ' only if the CDI has a kill wire.'),
+            h('li', null, 'CDI output → coil. Coil and plug ground → CDI ground. Plug in the closed box.'),
+            h('li', null, '12 V supply → ', sock('J1'), '.'))),
+        fresh
+          ? h('div', { class: 'note' }, h('span', { class: 'grow' }, '✔ Safety checklist done today at ' +
+              at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })),
+            h('button', { class: 'chip', onclick: () => { save('safetyAt', 0); start(); } }, 'REVIEW'))
+          : h('div', { class: 'card' }, h('h2', null, 'Safety first'), items.map((t, i) => h('label', { class: 'tick' }, boxes[i], h('span', null, t)))),
+        go,
+        h('button', { class: 'link', onclick: goHome }, 'Home'));
     }
 
     function armStep(err) {
-      render(...page('STEP 3 OF 4', 'Switch on'),
+      render(...page(st.name || null, 'Switch on'),
         h('div', { class: 'card' }, h('ol', { class: 'do' },
           h('li', null, 'Turn the 12 V supply ON.'),
           h('li', null, 'Turn the ', h('b', null, 'ARM switch ON'), '.'),
           h('li', null, 'Keep your hands away, then press the button below.'))),
         err ? errorBox(err) : null,
         btn('Switch on the CDI power', async () => {
-          render(...page('STEP 3 OF 4', 'Switch on'), busyCard('Safety check and switching on…'));
+          render(...page(st.name || null, 'Switch on'), busyCard('Safety check and switching on…'));
           try {
             setArmed(await api('POST', '/api/v1/cdi/arm', 20000));
             cdiWatch = watch;
             st.plan = L.sparkStart();
             prefs.engineer ? manual() : nextRun();
           } catch (e) { armStep(e); }
-        }, 'danger'));
+        }, 'danger'),
+        h('button', { class: 'link', onclick: start }, '‹ Wiring and safety'));
     }
 
     // status updates while armed: the rail dropped or STOP was pressed
@@ -525,7 +573,8 @@
       if (!p) return result();
       const n = st.plan.answers.length + 1;
       const what = p.rpm + ' RPM' + (p.name === 'gentle' ? '' : ', ' + p.name + ' trigger');
-      render(...page('STEP 4 OF 4 · TEST ' + n, 'Watch the spark plug'),
+      render(...page('Test ' + n, 'Watch the spark plug'),
+        illus(Illus.cdi()),
         err ? errorBox(err) : null,
         busyCard('Running ' + what + '…', p.seconds));
       try {
@@ -537,10 +586,10 @@
       }
     }
     function nextRunError(e) {
-      render(...page('STEP 4 OF 4', 'Spark test'), errorBox(e), btn('Try again', () => nextRun()), btn('Stop', goHome, 'danger'));
+      render(...page(null, 'Spark test'), errorBox(e), btn('Try again', () => nextRun()), btn('Stop', goHome, 'danger'));
     }
     function ask(p, what, r) {
-      render(...page('STEP 4 OF 4 · TEST ' + (st.plan.answers.length + 1), 'Did you see sparks?'),
+      render(...page('Test ' + (st.plan.answers.length + 1), 'Did you see sparks?'),
         h('p', { class: 'muted' }, what + (prefs.engineer ? ' · ' + r.events + ' pulses, ' + r.status : '')),
         btn('Yes, steady sparks', () => answer('yes'), 'good'),
         btn('Some sparks missing', () => answer('some'), 'warn'),
@@ -565,6 +614,7 @@
           'A suspect coil: try it on a good CDI. The part that changes the result is the faulty one.')),
         discharge(),
         btn('Save result', e => { saveReport('DC-CDI + coil', st.name, v.level, items); e.target.disabled = true; e.target.textContent = 'Saved ✔'; }, 'good'),
+        btn('Test again (same CDI)', () => { st.plan = L.sparkStart(); armStep(); }, 'secondary'),
         btn('Test another CDI', cdiFlow, 'secondary'),
         h('button', { class: 'link', onclick: goHome }, 'Home'));
     }

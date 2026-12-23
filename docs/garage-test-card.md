@@ -14,7 +14,7 @@ Golden references (2026-12-07/08): pickup 497.6 Ω, flex spread 0.30 %, hand fli
 
 ## 1. Pickup coil: resistance (P1) and flex (P2), coil on J6
 
-Web app → **Pickup coil** (steps 1-4 there). Pickup unplugged from the bike, connector cleaned.
+Web app → **Pickup coil**: three buttons (J6 Wire check, J6 Bend test, J7 Signal test), any order. Pickup unplugged from the bike, connector cleaned.
 
 | Step | Do | Pass |
 |---|---|---|
@@ -29,7 +29,7 @@ J7 is for pickup coils only: never a CDI output or an ignition coil.
 
 | Step | Do | Pass |
 |---|---|---|
-| 3 | J7 **empty**, "Check the tester" | READY (errors about 6 / 1.4 / 0.5 %). FAULT: clean flux around J7/D401, check J7 ≈ 169 kΩ unpowered |
+| 3 | (automatic) The tester checks its signal input at power-up with J7 empty; the app repeats it quietly. Only if the app says "Signal input not ready": unplug J7, press CHECK | READY (errors about 6 / 1.4 / 0.5 %). FAULT: clean flux around J7/D401, check J7 ≈ 169 kΩ unpowered |
 | 4 | Coil on J7, Start, then **5 swipes** of a steel tip or magnet past the face, touching it lightly, **always the same direction** | GOOD: at least 0.3 V, same polarity order as the known-good one (golden: positive first), **strength** (pulse area, V·ms, does not depend on the swipe speed) 80–140 % of the known-good one; below 60 % = BAD (weak magnet, damaged face, shorted turns) |
 | P6 | Engineer mode: range ±5 V and the load selector; pendulum, 3 passes each: no load, 10 kΩ, 1 kΩ | 1 kΩ peak drops < 30 % against no load |
 

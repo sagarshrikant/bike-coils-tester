@@ -5,7 +5,7 @@ import flexstats
 import pumath
 from httpd import Server
 
-FW_VERSION = "0.3.8"
+FW_VERSION = "0.3.9"
 
 INDEX_HTML = """<!doctype html><meta name=viewport content="width=device-width">
 <title>Coil Tester</title><body style="font-family:sans-serif;max-width:30em;margin:1em auto;padding:0 1em">
@@ -64,9 +64,10 @@ def _r(x, nd):
     return None if x is None else round(x, nd)
 
 
-def build(meter, net_info, pickup=None, cdi=None, static_dir=None):
+def build(meter, net_info, pickup=None, cdi=None, static_dir=None, pickup_selftest_at_boot=False):
     """meter: ResistanceMeter; net_info: dict with 'mode' and 'ip'; pickup: PickupInput (CH-PU) or None;
-    cdi: CdiSession (Stage 7 spark test) or None; static_dir: folder of the web app (www), None = small page."""
+    cdi: CdiSession (Stage 7 spark test) or None; static_dir: folder of the web app (www), None = small page.
+    pickup_selftest_at_boot: run the CH-PU self-test now (J7 is normally empty at power-up), so the app need not ask."""
     srv = Server(static_dir)
     boot_ms = _ticks_ms()
     state = {"busy": None, "pickup_self_test": None}
@@ -95,6 +96,7 @@ def build(meter, net_info, pickup=None, cdi=None, static_dir=None):
             "uptime_s": (_ticks_ms() - boot_ms) // 1000,
             "lead_ohms": round(meter.lead_ohms, 3),
             "features": ["resistance", "flex"] + (["pickup"] if pickup else []) + (["cdi"] if cdi else []),
+            "pickup_ready": state["pickup_self_test"],
         }
 
     @srv.route("GET", "/api/v1/resistance")
@@ -227,4 +229,9 @@ def build(meter, net_info, pickup=None, cdi=None, static_dir=None):
         async def cdi_disarm(q, body):
             return cdi_reply(await cdi.disarm())
 
+    if pickup and pickup_selftest_at_boot:
+        try:
+            state["pickup_self_test"] = pickup.self_test()["ok"]
+        except Exception as e:          # never stop the boot for it; the app runs it again
+            print("pickup self-test at boot:", e)
     return srv

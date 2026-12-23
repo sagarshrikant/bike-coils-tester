@@ -675,6 +675,9 @@ def test_api_pickup_selftest_capture_and_flex():
         srv = app.build(m, {"mode": "ap", "ip": "192.168.4.1"}, pu)
         info = json.loads(run(srv.dispatch("GET", "/api/v1/info"))[2])
         assert "pickup" in info["features"] and "flex" in info["features"], info
+        assert info["pickup_ready"] is None, info                     # no self-test yet
+        srv_boot = app.build(m, {"mode": "ap", "ip": "192.168.4.1"}, pu, pickup_selftest_at_boot=True)
+        assert json.loads(run(srv_boot.dispatch("GET", "/api/v1/info"))[2])["pickup_ready"] is True
 
         st, _, body = run(srv.dispatch("POST", "/api/v1/pickup/selftest"))
         r = json.loads(body)

@@ -301,3 +301,7 @@ First pickup self-test from the app (fw 0.2.0, J7 open, 1 kΩ on J6): **FAULT**,
   app's signal step takes **5 swipes** and judges the median area against the known-good pickup. Host tests (Pyodide) and a jsdom
   click-through pass. **To check in the garage:** golden pickup, 5 slow and 5 fast swipes: the areas should agree within about 15 %
   while the peaks differ by 2× or more; then save it as known-good and test a suspect pickup.
+- fw 0.3.9 (at home): garage app redesign: animated SVG illustrations (pickup + flywheel tooth + pulse trace, bend, J6/J7, DC-CDI
+  wiring with spark), pickup hub with three connector buttons (J6 wire, J6 bend, J7 signal) in any order, the CH-PU self-test runs
+  at power-up (`pickup_ready` in /info) and quietly in the app, the CDI safety checklist once a day, "Test again (same CDI)".
+  Host tests (Pyodide) and a jsdom click-through pass; to see on a phone: fake tester or the board.

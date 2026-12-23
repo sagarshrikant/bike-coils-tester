@@ -57,7 +57,7 @@ Flutter **web** build can call it.
 
 | Method | Path | Response |
 |---|---|---|
-| GET | `/api/v1/info` | `{device, fw_version, ip, mode, uptime_s, lead_ohms, features}`; `features` lists `resistance`, `flex`, `pickup`, `cdi` |
+| GET | `/api/v1/info` | `{device, fw_version, ip, mode, uptime_s, lead_ohms, features, pickup_ready}`; `features` lists `resistance`, `flex`, `pickup`, `cdi`; `pickup_ready` = the last CH-PU self-test passed (run at power-up since fw 0.3.9, J7 normally empty), `null` = not run |
 | GET | `/api/v1/resistance?range=auto\|1k\|10k` | Resistance result (below) |
 | POST | `/api/v1/calibrate/zero` | Measures with clips shorted, stores the lead offset → `{ok, lead_ohms}` |
 | POST | `/api/v1/resistance/flex?seconds=40` | P2: CH-R2 reads over and over for 1–120 s while the lead is flexed (the request takes that long) → flex result (below) |
